@@ -357,8 +357,22 @@ class MeditationTrainer:
                     run_len = 1
             dwell_times[run_state].append(run_len)
         
-        avg_dwell = {state: np.mean(dwells) if dwells else 0.0 
-                     for state, dwells in dwell_times.items()}
+        detailed_dwell = {}
+        for state, dwells in dwell_times.items():
+            if dwells:
+                detailed_dwell[state] = {
+                    'mean': float(np.mean(dwells)),
+                    'std': float(np.std(dwells)),
+                    'min': float(np.min(dwells)),
+                    'max': float(np.max(dwells)),
+                    'count': len(dwells)
+                }
+            else:
+                detailed_dwell[state] = {
+                    'mean': 0.0, 'std': 0.0, 'min': 0.0, 'max': 0.0, 'count': 0
+                }
+
+        avg_dwell = {state: stats['mean'] for state, stats in detailed_dwell.items()}
         
         # Compute transition matrix
         trans_matrix = {s: {t: 0 for t in STATES} for s in STATES}
@@ -399,6 +413,7 @@ class MeditationTrainer:
             'avg_action_errors': avg_action_errors,
             'final_free_energy': self.history['free_energy'][-1] if self.history['free_energy'] else 0.0,
             'final_loss': self.history['loss'][-1] if self.history['loss'] else 0.0,
+            'detailed_dwell_times': detailed_dwell,  # New field
             'network_activations_history': self.history['network_activations'],
             'thoughtseed_activations_history': self.history['thoughtseed_activations'],
             'dominant_ts_history': self.history['dominant_thoughtseed'],

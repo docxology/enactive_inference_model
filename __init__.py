@@ -21,7 +21,6 @@ from model.markov_blankets import MarkovBlanketL1L2, MarkovBlanketL2L3
 from model.training_loop import MeditationTrainer, train_meditation
 from viz.analysis import (
     compute_metrics,
-    plot_belief_about_belief,
     print_summary
 )
 
@@ -41,7 +40,6 @@ __all__ = [
     
     # Analysis
     'compute_metrics',
-    'plot_belief_about_belief',
     'print_summary',
     
     # Configuration

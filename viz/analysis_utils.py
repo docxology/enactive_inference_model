@@ -146,10 +146,23 @@ def compute_tail_statistics(results: Dict, states: List[str],
                 count = 1
         dwell_times[current].append(count)
     
-    avg_dwell = {
-        state: float(np.mean(times)) if times else 0.0
-        for state, times in dwell_times.items()
-    }
+    detailed_dwell = {}
+    for state, times in dwell_times.items():
+        if times:
+            detailed_dwell[state] = {
+                'mean': float(np.mean(times)),
+                'std': float(np.std(times)),
+                'min': float(np.min(times)),
+                'max': float(np.max(times)),
+                'count': len(times)
+            }
+        else:
+            detailed_dwell[state] = {
+                'mean': 0.0, 'std': 0.0, 'min': 0.0, 'max': 0.0, 'count': 0
+            }
+    
+    # Keep backward compatibility for 'avg_dwell_times' if needed, but we encourage using detailed_dwell
+    avg_dwell = {state: stats['mean'] for state, stats in detailed_dwell.items()}
     
     # Compute transition matrix (only count actual state changes, not self-transitions)
     trans_matrix = {from_state: {to_state: 0 for to_state in states} for from_state in states}

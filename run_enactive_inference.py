@@ -1,12 +1,22 @@
 """Main entry point for lean meditation model training and simulation.
 
 Usage:
-    python run_enactive_inference.py run
-    python run_enactive_inference.py plot
+    python run_enactive_inference.py run --timesteps 1000 --phenotypes expert novice
+    python run_enactive_inference.py plot --tail-steps 500
 """
 
 import argparse
+import sys
+import os
+# Workaround for OpenMP conflict on macOS
+os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
+
+import json
+import logging
+import matplotlib
+matplotlib.use('Agg')  # Force headless backend to prevent hangs
 from pathlib import Path
+from typing import List, Tuple, Optional, Dict
 
 from model.training_loop import train_meditation
 from viz.analysis import print_summary
@@ -15,7 +25,7 @@ from viz.analysis_utils import (
     compute_network_profiles,
     compute_thoughtseed_means,
     compute_tail_statistics,
-    TAIL_STEPS,
+    TAIL_STEPS as DEFAULT_TAIL_STEPS,
 )
 from utils.config import STATES, NETWORKS, THOUGHTSEEDS
 
@@ -24,176 +34,252 @@ from viz.radar_plot import plot_comparison
 from viz.hierarchy import plot_hierarchy
 from viz.attractors import plot_attractor_pca
 from viz.diagnostics import plot_fe_and_dwell, plot_transitions
+from viz.animations import animate_attractor_dynamics
 
-SEED = 42
-TIMESTEPS = 10000
-
-CURRENT_DIR = Path(__file__).parent
-OUTPUT_DIR = CURRENT_DIR / "data"
-PLOT_DIR = CURRENT_DIR / "figures"
-
-
-def run_training_and_simulation(timesteps: int):
-    """Train both expert and novice, then run simulation for both."""
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-
-    print("\n" + "=" * 70)
-    print("PHASE 1: TRAINING EXPERT PHENOTYPE")
-    print("=" * 70)
-    expert_results = train_meditation(
-        experience_level="expert",
-        timesteps=timesteps,
-        seed=SEED,
-        save_results=True,
-        output_dir=str(OUTPUT_DIR),
-    )
-    print_summary(expert_results)
-
-    print("\n" + "=" * 70)
-    print("PHASE 2: TRAINING NOVICE PHENOTYPE")
-    print("=" * 70)
-    novice_results = train_meditation(
-        experience_level="novice",
-        timesteps=timesteps,
-        seed=SEED,
-        save_results=True,
-        output_dir=str(OUTPUT_DIR),
-    )
-    print_summary(novice_results)
-
-    print("\n" + "=" * 70)
-    print("TRAINING COMPLETE")
-    print("=" * 70)
-    print(f"Results saved to: {OUTPUT_DIR}/")
-    print(f"  - training_results_expert_seed{SEED}.json")
-    print(f"  - training_results_novice_seed{SEED}.json")
-    print()
-
-    return expert_results, novice_results
+# Configure Logging
+logging.basicConfig(
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(message)s',
+    datefmt='%Y-%m-%d %H:%M:%S'
+)
+logger = logging.getLogger(__name__)
 
 
-def generate_plots(expert_results, novice_results):
-    """Generate all comparison and individual plots."""
-    PLOT_DIR.mkdir(parents=True, exist_ok=True)
+def run_training_and_simulation(
+    timesteps: int,
+    seed: int,
+    phenotypes: List[str],
+    output_dir: Path,
+    save_results: bool = True,
+) -> Dict[str, Dict]:
+    """Train specified phenotypes and return results."""
+    output_dir.mkdir(parents=True, exist_ok=True)
+    results = {}
 
-    print("\n" + "=" * 70)
-    print("GENERATING PLOTS")
-    print("=" * 70)
+    for phenotype in phenotypes:
+        logger.info("=" * 70)
+        logger.info(f"PHASE: TRAINING {phenotype.upper()} PHENOTYPE")
+        logger.info("=" * 70)
+        
+        try:
+            res = train_meditation(
+                experience_level=phenotype,
+                timesteps=timesteps,
+                seed=seed,
+                save_results=save_results,
+                output_dir=str(output_dir),
+            )
+            print_summary(res)
+            
+            # Log detailed dwell stats
+            if 'detailed_dwell_times' in res:
+                logger.info("Detailed Dwell Time Statistics:")
+                for state, stats in res['detailed_dwell_times'].items():
+                    logger.info(f"  {state:<20}: mean={stats['mean']:.1f}, std={stats['std']:.1f}, "
+                                f"min={stats['min']:.1f}, max={stats['max']:.1f}, count={stats['count']}")
+            
+            results[phenotype] = res
+        except Exception as e:
+            logger.error(f"Failed to train phenotype {phenotype}: {e}", exc_info=True)
 
-    print("  - Processing tail window data...")
-    expert_tail = get_tail_window(expert_results, TAIL_STEPS)
-    novice_tail = get_tail_window(novice_results, TAIL_STEPS)
+    logger.info("=" * 70)
+    logger.info("TRAINING COMPLETE")
+    logger.info("=" * 70)
+    if save_results:
+        logger.info(f"Results saved to: {output_dir}/")
+        for phenotype in results.keys():
+            logger.info(f"  - training_results_{phenotype}_seed{seed}.json")
 
-    expert_network_profiles = compute_network_profiles(expert_results, STATES, NETWORKS, TAIL_STEPS)
-    novice_network_profiles = compute_network_profiles(novice_results, STATES, NETWORKS, TAIL_STEPS)
-
-    expert_ts_means = compute_thoughtseed_means(expert_results, STATES, THOUGHTSEEDS, TAIL_STEPS)
-    novice_ts_means = compute_thoughtseed_means(novice_results, STATES, THOUGHTSEEDS, TAIL_STEPS)
-
-    expert_tail_stats = compute_tail_statistics(expert_results, STATES, TAIL_STEPS)
-    novice_tail_stats = compute_tail_statistics(novice_results, STATES, TAIL_STEPS)
-
-    expert_tail["network_profiles_mean"] = expert_network_profiles
-    novice_tail["network_profiles_mean"] = novice_network_profiles
-    expert_tail["thoughtseed_means_per_state"] = expert_ts_means
-    novice_tail["thoughtseed_means_per_state"] = novice_ts_means
-    expert_tail.update(expert_tail_stats)
-    novice_tail.update(novice_tail_stats)
-
-    print(f"    Tail window: {TAIL_STEPS} steps (converged behavior)")
-    print(f"    Full trajectory: {len(expert_results['state_history'])} steps")
-
-    print("\n--- Figures ---")
-    print("  - FigS1_Convergence_Expert.pdf")
-    plot_convergence(expert_results, str(PLOT_DIR / "FigS1_Convergence_Expert.pdf"))
-
-    print("  - FigS1_Convergence_Novice.pdf")
-    plot_convergence(novice_results, str(PLOT_DIR / "FigS1_Convergence_Novice.pdf"))
-
-    print("  - fig2a.pdf")
-    plot_comparison(novice_tail, expert_tail, str(PLOT_DIR / "fig2a.pdf"))
-
-    print("  - fig2b.pdf")
-    plot_fe_and_dwell(novice_tail, expert_tail, str(PLOT_DIR / "fig2b.pdf"))
-
-    print("  - fig2c.pdf")
-    plot_transitions(novice_tail, expert_tail, str(PLOT_DIR / "fig2c.pdf"))
-
-    print("  - fig3a.pdf")
-    plot_hierarchy(novice_tail, str(PLOT_DIR / "fig3a.pdf"), "Novice")
-
-    print("  - fig3b.pdf")
-    plot_hierarchy(expert_tail, str(PLOT_DIR / "fig3b.pdf"), "Expert")
-
-    print("  - fig4.pdf")
-    plot_attractor_pca(novice_tail, expert_tail, str(PLOT_DIR / "fig4.pdf"))
-
-    print("\n" + "=" * 70)
-    print("PLOTTING COMPLETE")
-    print("=" * 70)
-    print(f"All plots: {PLOT_DIR}/")
-    print()
+    return results
 
 
-def _load_results():
-    import json
+def generate_plots(
+    results: Dict[str, Dict],
+    plot_dir: Path,
+    tail_steps: int,
+    animation_dir: Optional[Path] = None,
+) -> None:
+    """Generate all comparison and individual plots and animations."""
+    if not results:
+        logger.warning("No results to plot.")
+        return
 
-    expert_path = OUTPUT_DIR / f"training_results_expert_seed{SEED}.json"
-    novice_path = OUTPUT_DIR / f"training_results_novice_seed{SEED}.json"
+    plot_dir.mkdir(parents=True, exist_ok=True)
+    if animation_dir:
+        animation_dir.mkdir(parents=True, exist_ok=True)
+    
+    # Needs at least expert and novice for full comparison plots
+    expert_results = results.get("expert")
+    novice_results = results.get("novice")
 
-    if not expert_path.exists() or not novice_path.exists():
-        print("ERROR: Could not find saved results:")
-        print(f"  Looking for: {expert_path}")
-        print(f"  Looking for: {novice_path}")
-        print("\nRun 'python run_enactive_inference.py run' first to generate results.")
-        return None, None
+    if not expert_results or not novice_results:
+        logger.warning("Specialized comparison plots require both 'expert' and 'novice' results.")
+        logger.warning(f"Available: {list(results.keys())}")
+        logger.info("Creating individual plots where possible...")
 
-    print(f"\nLoading results from {OUTPUT_DIR}/...")
-    with open(expert_path, "r") as f:
-        expert_results = json.load(f)
-    with open(novice_path, "r") as f:
-        novice_results = json.load(f)
+    logger.info("=" * 70)
+    logger.info("GENERATING PLOTS")
+    logger.info("=" * 70)
 
-    return expert_results, novice_results
+    # Process individual results first
+    processed_tails = {}
+    
+    for phenotype, res in results.items():
+        logger.info(f"  - Processing {phenotype} tail data...")
+        try:
+            tail = get_tail_window(res, tail_steps)
+            
+            # Enrich tail with analytics
+            tail_stats = compute_tail_statistics(res, STATES, tail_steps)
+            tail.update(tail_stats)
+            
+            logger.info(f"  - Plotting convergence for {phenotype}...")
+            plot_convergence(res, str(plot_dir / f"FigS1_Convergence_{phenotype.title()}.pdf"))
+            
+            processed_tails[phenotype] = tail
+        except Exception as e:
+            logger.error(f"Error processing stats/plots for {phenotype}: {e}", exc_info=True)
+
+    # Comparative plots (Hardcoded 2-way comparison for now as per viz modules)
+    if "expert" in processed_tails and "novice" in processed_tails:
+        try:
+            expert_tail = processed_tails["expert"]
+            novice_tail = processed_tails["novice"]
+            
+            # Pre-compute profiles for radar plot
+            expert_res = results["expert"]
+            novice_res = results["novice"]
+            expert_network_profiles = compute_network_profiles(expert_res, STATES, NETWORKS, tail_steps)
+            novice_network_profiles = compute_network_profiles(novice_res, STATES, NETWORKS, tail_steps)
+            
+            expert_tail["network_profiles_mean"] = expert_network_profiles
+            novice_tail["network_profiles_mean"] = novice_network_profiles
+            
+            logger.info(f"    Tail analysis window: {tail_steps} steps")
+
+            logger.info("  - fig2a.pdf (Radar Comparison)")
+            plot_comparison(novice_tail, expert_tail, str(plot_dir / "fig2a.pdf"))
+
+            logger.info("  - fig2b.pdf (Free Energy & Dwell)")
+            plot_fe_and_dwell(novice_tail, expert_tail, str(plot_dir / "fig2b.pdf"))
+
+            logger.info("  - fig2c.pdf (Transitions)")
+            plot_transitions(novice_tail, expert_tail, str(plot_dir / "fig2c.pdf"))
+
+            logger.info("  - fig3a/b.pdf (Hierarchy)")
+            plot_hierarchy(novice_tail, str(plot_dir / "fig3a.pdf"), "Novice")
+            plot_hierarchy(expert_tail, str(plot_dir / "fig3b.pdf"), "Expert")
+
+            logger.info("  - fig4.pdf (Attractor PCA)")
+            plot_attractor_pca(novice_tail, expert_tail, str(plot_dir / "fig4.pdf"))
+        except Exception as e:
+            logger.error(f"Error generating comparative plots: {e}", exc_info=True)
+
+    # Animations (Post-processing, last step)
+    if animation_dir:
+        logger.info("  - Generating animations...")
+        for phenotype in processed_tails:
+            tail = processed_tails[phenotype]
+            try:
+                logger.info(f"    ... {phenotype} (this may take a moment)")
+                animate_attractor_dynamics(
+                    tail, 
+                    str(animation_dir / f"attractor_dynamics_{phenotype}.gif"),
+                    tail_steps=tail_steps,
+                    interval=50,
+                    decimate=5
+                )
+            except Exception as e:
+                logger.error(f"    ERROR generating animation for {phenotype}: {e}")
+
+    logger.info("=" * 70)
+    logger.info("PLOTTING COMPLETE")
+    logger.info("=" * 70)
+    logger.info(f"All plots: {plot_dir}/")
+    if animation_dir:
+        logger.info(f"All animations: {animation_dir}/")
+
+
+def _load_results(output_dir: Path, seed: int, phenotypes: List[str]) -> Optional[Dict[str, Dict]]:
+    results = {}
+    missing = []
+    
+    logger.info(f"Loading results from {output_dir}/...")
+    
+    for phenotype in phenotypes:
+        path = output_dir / f"training_results_{phenotype}_seed{seed}.json"
+        if not path.exists():
+            missing.append(path)
+            continue
+            
+        with open(path, "r") as f:
+            try:
+                results[phenotype] = json.load(f)
+            except json.JSONDecodeError:
+                logger.error(f"ERROR: Could not parse {path}")
+                return None
+
+    if missing:
+        logger.error("ERROR: Could not find saved results:")
+        for path in missing:
+            logger.error(f"  Missing: {path}")
+        logger.info("Run with 'run' command first to generate results.")
+        return None
+
+    return results
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Lean meditation model: training and visualization",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="""
-Commands:
-  run   - Train both expert and novice, then generate plots
-  plot  - Generate plots from previously saved results
-
-Examples:
-  python run_enactive_inference.py run
-  python run_enactive_inference.py plot
-
-Configuration (fixed for reproducibility):
-  Seed: 42
-  Data dir: data/
-  Figures dir: figures/
-        """,
+        description="Enactive Inference Model Orchestrator",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter
     )
+    
+    subparsers = parser.add_subparsers(dest="command", help="Command to execute")
+    
+    # Shared arguments
+    parent_parser = argparse.ArgumentParser(add_help=False)
+    parent_parser.add_argument("--seed", type=int, default=42, help="Random seed")
+    parent_parser.add_argument("--data-dir", type=str, default="output/data", help="Directory for data output/input")
+    parent_parser.add_argument("--plot-dir", type=str, default="output/figures", help="Directory for plot output")
+    parent_parser.add_argument("--animation-dir", type=str, default="output/animations", help="Directory for animation output")
+    parent_parser.add_argument("--phenotypes", nargs="+", default=["expert", "novice"], help="Phenotypes to process")
+    parent_parser.add_argument("--tail-steps", type=int, default=DEFAULT_TAIL_STEPS, help="Steps at end of run to analyze")
+    parent_parser.add_argument("--no-animations", action="store_true", help="Skip animation generation")
 
-    parser.add_argument(
-        "command",
-        type=str,
-        choices=["run", "plot"],
-        help='Command: "run" for training+simulation, "plot" for visualization only',
-    )
+    # Run command
+    run_parser = subparsers.add_parser("run", parents=[parent_parser], help="Train phenotypes and generate plots")
+    run_parser.add_argument("--timesteps", type=int, default=10000, help="Simulation timesteps per run")
+    run_parser.add_argument("--no-plots", action="store_true", help="Skip plot generation after run")
+
+    # Plot command
+    plot_parser = subparsers.add_parser("plot", parents=[parent_parser], help="Generate plots from existing data")
 
     args = parser.parse_args()
 
+    if args.command is None:
+        parser.print_help()
+        sys.exit(1)
+
+    data_dir = Path(args.data_dir)
+    plot_dir = Path(args.plot_dir)
+    anim_dir = Path(args.animation_dir) if not args.no_animations else None
+
     if args.command == "run":
-        expert_results, novice_results = run_training_and_simulation(timesteps=TIMESTEPS)
-        generate_plots(expert_results, novice_results)
+        results = run_training_and_simulation(
+            timesteps=args.timesteps,
+            seed=args.seed,
+            phenotypes=args.phenotypes,
+            output_dir=data_dir,
+            save_results=True
+        )
+        if not args.no_plots:
+            generate_plots(results, plot_dir, args.tail_steps, animation_dir=anim_dir)
+            
     elif args.command == "plot":
-        expert_results, novice_results = _load_results()
-        if expert_results is None:
-            return
-        generate_plots(expert_results, novice_results)
+        results = _load_results(data_dir, args.seed, args.phenotypes)
+        if results:
+            generate_plots(results, plot_dir, args.tail_steps, animation_dir=anim_dir)
 
 
 if __name__ == "__main__":
