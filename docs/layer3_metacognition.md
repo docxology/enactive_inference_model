@@ -1,105 +1,80 @@
 # Layer 3: Metacognitive Monitor
 
-> Meta-awareness computation and sensory precision modulation.
+> Policy–habit conflict, meta-awareness, and precision on policy evidence.
 
-**Source**: `model/l3_metacognition.py`
+**Source**: [`model/l3_metacognition.py`](../model/l3_metacognition.py)  
 **Class**: `Layer3Monitor(nn.Module)`
 
 ---
 
-## Overview
+## Role
 
-Layer 3 is the simplest layer — a **metacognitive monitor** that tracks the overall quality of attention by computing a scalar meta-awareness value from thoughtseed activations. This value feeds back to modulate Layer 2's sensory precision.
+Layer 3 maintains:
 
-## Algorithm
+1. **Habit priors** over policies — per-state smoothed pseudo-counts updated from E-step posteriors (`update_policy_state`).
+2. **Meta-awareness** \(m_t\) — a scalar in \([0,1]\) from **conflict** between evidence-based and habit-based policy distributions, **gated** by thoughtseed-based “ignition”.
+3. **Policy selection** — combines dwell priors, habit log-priors, and EFE costs \(G(\pi)\) with precision \(\gamma_t = m_t\) (via `select_policy`).
 
-### Input
+There is **no** `META_THOUGHTSEED_WEIGHTS` table in `utils/config.py`; meta-awareness is computed entirely in `Layer3Monitor`.
 
-- `current_state` (string): Current meditation state
-- `z` (tensor, 5-dim): Thoughtseed activations from Layer 2
+---
 
-### Step 1: Raw meta-awareness
+## Data interfaces
 
-```python
-# Uses compute_meta_awareness() from config.py
-z_dict = {ts: z[i].item() for i, ts in enumerate(THOUGHTSEEDS)}
-raw = compute_meta_awareness(current_state, z_dict)
+**Sensory (L2 → L3)** via `MarkovBlanketL2L3`:
+
+- `state_belief`, `policy_candidates`, `policy_priors`, `policy_costs`, `thoughtseed_activations`
+
+**Active (L3 → L2)**:
+
+- `precision_sensory` (default 0.5 after reset)
+
+---
+
+## Meta-awareness: `update_meta_awareness_from_conflict`
+
+**Inputs**
+
+- `g_vals`: list of normalized EFE costs per candidate policy (same order as `policy_candidates` in the blanket).
+- `state_belief`: discrete belief \(q(s)\) over `STATES`.
+- Optional `gate_belief` (unused in the default path; gate uses thoughtseeds).
+
+**Mechanism (summary)**
+
+1. Build an **ignition gate** from thoughtseed activations: combine `aha_moment` + `equanimity` minus distractor mass (`max(pain_discomfort, pending_tasks)`), clipped to \([0,1]\).
+2. Form **evidence** posterior \(q_{\text{evid}} \propto \exp(-\tilde G)\) with normalized scores.
+3. Form **habit** distribution \(q_{\text{habit}}\) from `_habit_log_prior` (belief-weighted learned priors).
+4. **Conflict**: \(1 - \exp(-\mathrm{KL}(q_{\text{evid}} \| q_{\text{habit}}))\), scaled by the gate, plus ambient floor `CLIP_MIN`.
+5. **Smooth** with `_ou_update_meta` (OU dynamics toward the conflict target).
+
+**Output**: scalar meta-awareness used as `meta_precision` in `select_policy` (raises `ValueError` if missing).
+
+---
+
+## Policy selection: `select_policy`
+
+```
+log π_prior = log π_dwell + (1 − m_t) · log π_habit
+q(π) ∝ exp(log π_prior − γ_t · G̃(π)),   γ_t = clip(m_t)
 ```
 
-This computes a **weighted sum** of thoughtseed activations using state-specific weights:
+`meta_precision` must be supplied (the training loop passes meta-awareness from `update_meta_awareness_from_conflict`).
 
-```
-meta_raw = (Σ_i w_i · z_i) / (Σ_i w_i)
-```
+---
 
-### Meta-awareness weights (`META_THOUGHTSEED_WEIGHTS`)
+## Habit learning
 
-| State | attend_breath | aha_moment | equanimity | Others |
-|-------|:---:|:---:|:---:|:---:|
-| breath_focus | 0.25 | 0.25 | 0.35 | 0.0 |
-| mind_wandering | 0.15 | 0.20 | 0.25 | 0.0 |
-| meta_awareness | 0.15 | 0.60 | 0.35 | 0.0 |
-| redirect_attention | 0.30 | 0.25 | 0.40 | 0.0 |
+`update_policy_state(state_belief, q_pi)` performs a Dirichlet-like EMA toward the current policy posterior with rate \(\kappa = 1 / \text{BPTT window length}\).
 
-- **BF**: Balanced weights across all three contributing thoughtseeds
-- **MW**: Lower overall weights; aha_moment and equanimity contribute modestly
-- **MA**: Strong aha_moment weight (0.60) — insight recognition drives meta-awareness
-- **RA**: Equanimity dominant (0.40) with moderate breath attention (0.30)
+---
 
-### Step 2: EMA smoothing
+## Training loop coupling
 
-```python
-if meta_ema is None:
-    meta_ema = raw
-else:
-    meta_ema = 0.9 * meta_ema + 0.1 * raw
-```
+[`model/training_loop.py`](../model/training_loop.py) order (after L2 policy evaluation):
 
-Smoothing factor α = 0.1 (90% retention of previous value).
+1. `update_meta_awareness_from_conflict(g_vals, state_belief, gate_belief)`
+2. `select_policy(..., meta_precision=meta_awareness)`
+3. `action_from_policy` on L2
+4. Blend `mu_x` for L1 using meta-awareness between state attractor and policy `mu_x`
 
-### Step 3: Clip and publish
-
-```python
-meta = clip_probability(meta_ema)   # Clamp to [0, 1]
-blanket_l2l3.update_sensory_states({'meta_awareness': meta})
-```
-
-### Output
-
-Returns the clipped meta-awareness scalar.
-
-## How Meta-Awareness Modulates L2
-
-The training loop uses meta-awareness to adjust **sensory precision** via logit-space fusion:
-
-```python
-# In training_loop.py step()
-precision_sensory = fuse_precision_logit(base_precision, meta_awareness, EPS)
-blanket_l2l3.update_active_states({'precision_sensory': precision_sensory})
-```
-
-This means:
-
-- **High meta-awareness** → Higher sensory precision → L2 trusts bottom-up encoding more
-- **Low meta-awareness** → Lower sensory precision → L2 relies more on prior beliefs
-
-This creates a feedback loop: when the metacognitive monitor detects clear attention (high `attend_breath` or `aha_moment`), it boosts the recognition signal, reinforcing accurate perception.
-
-## Reset
-
-```python
-def reset(self):
-    self.meta_awareness_ema = None
-```
-
-Called by `MeditationTrainer` before each training run.
-
-## Key Properties
-
-| Property | Value |
-|----------|-------|
-| Parameters | 0 (no learnable parameters) |
-| EMA decay | 0.9 (α = 0.1) |
-| Output range | [0, 1] |
-| State-dependent | Yes (via `META_THOUGHTSEED_WEIGHTS`) |
-| Bidirectional feedback | Yes (via precision modulation) |
+Precision for VFE/VI comes from forward surprisal on the L2→L3 blanket (`precision_sensory`), not from `fuse_precision_logit` in the lean build.

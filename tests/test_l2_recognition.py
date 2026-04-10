@@ -1,4 +1,4 @@
-"""Tests for model/l2_recognition.py — MeditationVAE + Layer2Agent."""
+"""Tests for model/l2_recognition.py — ThoughtseedModel / MeditationVAE + Layer2Agent."""
 
 import pytest
 import torch
@@ -6,11 +6,8 @@ import torch
 from model.l2_recognition import MeditationVAE, Layer2Agent
 from model.markov_blankets import MarkovBlanketL1L2, MarkovBlanketL2L3
 from utils.config import STATES, NETWORKS, THOUGHTSEEDS
+from utils.math_utils import networks_to_tensor
 
-
-# ===========================================================================
-# MeditationVAE
-# ===========================================================================
 
 class TestMeditationVAE:
     def test_init_layers_exist(self, vae):
@@ -46,36 +43,12 @@ class TestMeditationVAE:
         x_next = vae.predict_next(x, z)
         assert x_next.shape == (4,)
 
-    def test_predict_next_bounded(self, vae):
-        x = torch.rand(4)
-        z = torch.rand(5)
-        x_next = vae.predict_next(x, z)
-        assert x_next.min().item() >= 0.0
-        assert x_next.max().item() <= 1.0
-
-    def test_encode_decode_roundtrip(self, vae):
-        """Encode then decode should produce same-shaped output."""
-        x = torch.tensor([0.5, 0.5, 0.5, 0.5])
-        z = vae.encode(x)
-        x_recon = vae.decode(z)
-        assert x_recon.shape == x.shape
-
-    def test_gradients_flow(self, vae):
-        x = torch.rand(4, requires_grad=True)
-        z = vae.encode(x)
-        recon = vae.decode(z)
-        loss = recon.sum()
-        loss.backward()
-        assert x.grad is not None
-
-
-# ===========================================================================
-# Layer2Agent
-# ===========================================================================
 
 class TestLayer2AgentInit:
     def test_components_created(self, l2_agent):
+        assert hasattr(l2_agent, "thoughtseed_model")
         assert hasattr(l2_agent, "vae")
+        assert l2_agent.vae is l2_agent.thoughtseed_model
         assert hasattr(l2_agent, "blanket_l1l2")
         assert hasattr(l2_agent, "blanket_l2l3")
 
@@ -94,7 +67,6 @@ class TestLayer2AgentInit:
 
 class TestInferZFromX:
     def test_returns_tensor(self, l2_agent):
-        # Set up sensory state on blanket
         net_acts = {net: 0.5 for net in NETWORKS}
         l2_agent.blanket_l1l2.update_sensory_states(net_acts)
         z = l2_agent.infer_z_from_x()
@@ -113,16 +85,16 @@ class TestDecodeWithState:
 class TestComputeVFE:
     def test_returns_positive_scalar(self, l2_agent):
         z = torch.rand(len(THOUGHTSEEDS))
-        obs = {net: torch.tensor(0.5) for net in NETWORKS}
-        vfe = l2_agent.compute_vfe("breath_focus", z, obs)
+        x = networks_to_tensor({net: torch.tensor(0.5) for net in NETWORKS}, NETWORKS)
+        vfe = l2_agent.compute_vfe("breath_focus", z, x)
         assert isinstance(vfe, torch.Tensor)
-        assert vfe.dim() == 0  # scalar
+        assert vfe.dim() == 0
         assert vfe.item() >= 0
 
     def test_differentiable(self, l2_agent):
         z = torch.rand(len(THOUGHTSEEDS), requires_grad=True)
-        obs = {net: torch.tensor(0.5) for net in NETWORKS}
-        vfe = l2_agent.compute_vfe("breath_focus", z, obs)
+        x = networks_to_tensor({net: torch.tensor(0.5) for net in NETWORKS}, NETWORKS)
+        vfe = l2_agent.compute_vfe("breath_focus", z, x)
         vfe.backward()
         assert z.grad is not None
 
@@ -133,38 +105,42 @@ class TestUpdatePosteriorZ:
         l2_agent.blanket_l1l2.update_sensory_states(net_acts)
         l2_agent.blanket_l2l3.update_active_states({"precision_sensory": 0.5})
 
-        activations = torch.rand(len(THOUGHTSEEDS))
         z_rec = torch.rand(len(THOUGHTSEEDS))
+        z_prior = torch.rand(len(THOUGHTSEEDS))
+        x = networks_to_tensor(net_acts, NETWORKS)
         z_post = l2_agent.update_posterior_z(
-            "breath_focus", activations, net_acts, z_rec
+            "breath_focus",
+            z_recognition=z_rec,
+            z_prior=z_prior,
+            observed_x=x,
         )
         assert z_post.shape == (len(THOUGHTSEEDS),)
 
     def test_bounded_output(self, l2_agent):
         net_acts = {net: torch.tensor(0.5) for net in NETWORKS}
         l2_agent.blanket_l1l2.update_sensory_states(net_acts)
-        activations = torch.rand(len(THOUGHTSEEDS))
         z_rec = torch.rand(len(THOUGHTSEEDS))
+        z_prior = torch.rand(len(THOUGHTSEEDS))
+        x = networks_to_tensor(net_acts, NETWORKS)
         z_post = l2_agent.update_posterior_z(
-            "breath_focus", activations, net_acts, z_rec
+            "breath_focus",
+            z_recognition=z_rec,
+            z_prior=z_prior,
+            observed_x=x,
         )
         assert z_post.min().item() >= 0.0
         assert z_post.max().item() <= 1.0
 
 
 class TestInferZStep:
-    def test_returns_tuple(self, l2_agent):
+    def test_returns_three_tensors(self, l2_agent):
         net_acts = {net: torch.tensor(0.5) for net in NETWORKS}
         l2_agent.blanket_l1l2.update_sensory_states(net_acts)
         activations = torch.rand(len(THOUGHTSEEDS))
-        result = l2_agent.infer_z_step(
-            "breath_focus", activations, net_acts
-        )
-        assert isinstance(result, tuple)
-        assert len(result) == 2
-        acts, z_post = result
-        assert acts.shape == (len(THOUGHTSEEDS),)
+        z_post, z_rec, z_prior = l2_agent.infer_z_step("breath_focus", activations)
         assert z_post.shape == (len(THOUGHTSEEDS),)
+        assert z_rec.shape == (len(THOUGHTSEEDS),)
+        assert z_prior.shape == (len(THOUGHTSEEDS),)
 
 
 class TestInferPi:

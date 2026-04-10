@@ -41,10 +41,8 @@ The bottom layer simulates brain network dynamics using a **Multivariate Ornstei
 
 ### Data consumed (from L2 via blanket)
 
-- `mu_x`: Target network activations
-- `precision_gain`: How much L2's target biases the attractor
-- `noise_reduction`: Modulates process noise
-- `policy_drive`: Increases transition hazard
+- `mu_x`: Optional descending target in network space (replaces attractor `μ` inside `update` when present)
+- `policy_state_probs`: Optional map `state → probability` for dwell-elapsed transitions
 
 ## Layer 2: Attentional Agent
 
@@ -68,21 +66,19 @@ The middle layer implements a **Variational Autoencoder** that compresses 4 netw
 
 ### Data produced
 
-- Thoughtseed activations (5-dim)
-- Policy prescription (mu_x, policy_drive, precision_gain, etc.)
-- Forward prediction error
+- Thoughtseed activations (5-dim), policy evaluation buffers for L3
 
 ### Data consumed
 
 - From L1 (via blanket): Network activations, dwell progress
-- From L3 (via blanket): Sensory precision, policy precision
+- From L3 (via blanket active): `precision_sensory` (forward surprisal–based, written by trainer)
 
 ## Layer 3: Metacognitive Monitor
 
 **Module**: `model/l3_metacognition.py`
 **Class**: `Layer3Monitor(nn.Module)`
 
-The top layer computes **meta-awareness** as a state-dependent weighted combination of thoughtseed activations.
+The top layer computes **meta-awareness** from policy–habit conflict (see [`docs/layer3_metacognition.md`](layer3_metacognition.md)) and performs **policy selection** with learned habit priors.
 
 ### Data produced
 
@@ -90,7 +86,7 @@ The top layer computes **meta-awareness** as a state-dependent weighted combinat
 
 ### Data consumed
 
-- Thoughtseed activations from L2 (passed as function argument by training loop)
+- Policy costs and priors (via L2→L3 blanket), thoughtseed list for the ignition gate, state belief
 
 ## Markov Blanket Interfaces
 
@@ -103,53 +99,39 @@ Each blanket provides a clean boundary between layers using two channels:
 | Direction | Channel | Contents |
 |-----------|---------|----------|
 | L1 → L2 | Sensory | `DMN`, `VAN`, `DAN`, `FPN` activations, `dwell_progress` |
-| L2 → L1 | Active | `mu_x`, `policy_drive`, `policy_confidence`, `precision_gain`, `noise_reduction` |
+| L2 → L1 | Active | `mu_x` (blended target networks), `policy_state_probs` |
 
 ### L2 ↔ L3 Blanket (`MarkovBlanketL2L3`)
 
 | Direction | Channel | Contents |
 |-----------|---------|----------|
-| L3 → blanket | Sensory | `meta_awareness` |
-| Trainer → blanket | Active | `precision_sensory` (default: 0.5), `policy_precision` (default: 1.0) |
+| L2 → L3 | Sensory | `state_belief`, `policy_candidates`, `policy_priors`, `policy_costs`, `thoughtseed_activations` |
+| L3 → L2 | Active | `precision_sensory` (default 0.5 after reset) |
 
-**Note**: The training loop orchestrates precision updates: it computes `precision_sensory` by fusing forward-prediction-based precision with L3's meta-awareness via logit-space fusion, then writes the result to the blanket's active states. L2 reads `precision_sensory` from the blanket during VI inference.
+The trainer sets `precision_sensory` from forward prediction error (surprisal). Layer 3 writes no separate `meta_awareness` key on the blanket; meta-awareness is used inside `select_policy` and for the L1 `mu_x` blend in the trainer.
 
-## Data Flow Diagram
+## Data flow (condensed)
 
-```
-                    ┌─────────┐
-                    │  L3     │
-                    │ Monitor │
-                    └────┬────┘
-                         │ meta_awareness
-                         ▼
-              ┌──────────────────────┐
-              │  Training Loop       │
-              │  (Orchestrator)      │
-              │                      │
-              │  fuse(forward_prec,  │
-              │       meta_aware)    │
-              │  → precision_sensory │
-              └──────┬───────────────┘
-                     │ precision_sensory
-                     ▼
-              ┌──────────────┐     network_acts     ┌──────────┐
-              │  L2 Agent    │ ◄──────────────────── │  L1      │
-              │  (VAE+EFE)   │ ────────────────────► │  (MVOU)  │
-              └──────────────┘     mu_x, drive       └──────────┘
+```mermaid
+flowchart LR
+  L1[L1_MVOU] -->|sensory_nets| L2[L2_Agent]
+  L2 -->|policy_eval| L3[L3_Monitor]
+  L3 -->|meta_awareness| TL[Training_loop]
+  TL -->|precision_sensory| L2
+  TL -->|mu_x_policy| L1
 ```
 
-## Timestep Execution Order
+## Timestep execution order (training loop E-step)
 
-```
- 1. L1.update(active_states)         → network_acts, state
- 2. Blanket L1→L2 sensory update     → network_acts + dwell_progress
- 3. Forward prediction error          → precision_base = exp(-S_forward)
- 4. L2.infer_z_step()                → z_posterior (VI-refined thoughtseeds)
- 5. L2.compute_vfe()                 → free_energy (VFE)
- 6. L3.update_meta_awareness()       → meta_awareness
- 7. fuse_precision_logit()           → precision_sensory (meta-modulated)
- 8. L2.infer_pi()                    → policy prescription
- 9. Blanket L2→L1 active update      → mu_x, policy_drive, etc.
-10. Accumulate step_loss (F + w_fwd·S + α_rec·L_rec)
-```
+Approximate order in [`model/training_loop.py`](../model/training_loop.py):
+
+1. `L1.update` with `mu_x` / `policy_state_probs` from prior step  
+2. L1→L2 sensory: networks + `dwell_progress`  
+3. Forward error → baseline `precision_sensory` on blanket  
+4. `infer_z_step` → VI-refined `z`  
+5. `compute_vfe` (scalar metric)  
+6. `evaluate_policies` + L2→L3 sensory fill  
+7. `update_meta_awareness_from_conflict` → `meta_awareness`  
+8. `select_policy` → `q(π)`  
+9. `action_from_policy` + blend `mu_x` for L1  
+10. M-step accumulates window loss when inside train phase

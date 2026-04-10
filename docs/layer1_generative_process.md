@@ -1,104 +1,66 @@
 # Layer 1: Generative Process
 
-> MVOU dynamics simulating brain network activity during Vipassana meditation.
+> MVOU dynamics for four brain networks and a dwell-based state machine.
 
-**Source**: `model/l1_generative_process.py`
+**Source**: [`model/l1_generative_process.py`](../model/l1_generative_process.py)  
 **Class**: `Layer1Process(nn.Module)`
 
 ---
 
-## Overview
-
-Layer 1 is the **generative process** — the "world" that produces observations for Layer 2. It simulates 4 brain networks evolving under state-dependent Multivariate Ornstein-Uhlenbeck dynamics.
-
 ## Networks
 
-| Index | Name | Abbreviation | Functional Role |
-|:---:|------|:---:|------|
-| 0 | Default Mode Network | DMN | Self-referential processing, active during mind-wandering |
-| 1 | Ventral Attention Network | VAN | Bottom-up salience detection, orienting to salient stimuli |
-| 2 | Dorsal Attention Network | DAN | Top-down goal-directed attention, sustained focus |
-| 3 | Frontoparietal Network | FPN | Cognitive control, task switching, executive function |
+Order matches [`utils/config.py`](../utils/config.py) `NETWORKS`: DMN, VAN, DAN, FPN.
 
-## MVOU Dynamics
+---
 
-Each network's activation follows:
+## MVOU update
+
+Euler integration with `N_SUBSTEPS = 2` substeps per model step (`dt = DEFAULT_DT`):
 
 ```
-dX = -Θ(s) · (X - μ(s)) · dt + σ · dW
+dX = -Θ(s) · (X - μ) · dt_sub + σ · dW,   σ = √(NOISE_LEVEL)
 ```
 
-- `μ(s)` — state-dependent attractor (from `NETWORK_PROFILES`)
-- `Θ(s)` — state-dependent coupling matrix (from `THETA_BASE` + expert mods)
-- `σ` — process noise (NOISE_LEVEL = 0.002)
-- Integration: Euler method with `N_SUBSTEPS = 2`
+- `μ` is the state attractor from `NETWORK_PROFILES[state][level]`, **unless** `active_states['mu_x']` is set — then `μ ← mu_x` (tensor length 4). The blend between profile attractor and policy `mu_x` is applied in [`model/training_loop.py`](../model/training_loop.py) before calling `update`, not inside `Layer1Process`.
+- `Θ(s)` is built in `_get_coupling`: diagonal uses `THETA_MW_DIAG` for `mind_wandering`, else `THETA_DEFAULT_DIAG`; off-diagonals from `THETA_BASE[state]` (tuple keys); experts with `phenotype.theta_boost` add `THETA_BOOST_BF` on the diagonal in `breath_focus`; global `phenotype.theta_scale` multiplies the matrix.
+- `_clamp_theta` limits off-diagonal row energy and enforces diagonal dominance (`MAX_STIFFNESS = 2.5`).
+- Activations are clamped to `[CLIP_MIN, CLIP_MAX]`.
 
-Networks are attracted toward `μ(s)` at a rate governed by `Θ(s)`. The coupling matrix encodes inter-network interactions: positive = inhibition, negative = synergy.
+---
 
-## Coupling Matrix (Theta)
+## State machine
 
-### Base diagonal
+| Attribute | Role |
+|-----------|------|
+| `current_state` | One of `STATES` |
+| `current_dwell` | Steps already spent in this state (incremented inside `_check_transition`) |
+| `current_max_dwell` | Steps to remain before a transition is allowed (from dwell time in seconds ÷ `dt`) |
 
-- `breath_focus`: 0.15
-- `mind_wandering`: 0.50 (stronger self-stabilization in MW)
-- `meta_awareness`: 0.15
-- `redirect_attention`: 0.15
+`_sample_next_dwell()` draws `Uniform(DWELL_TIMES[level][state])` in **seconds**, then converts to step count.
 
-### Expert modifications (`_expert_modifications()`)
+**Dwell progress** (for L2, not stored on L1): `min(1, current_dwell / max(1, current_max_dwell))` — computed in the training loop when writing the blanket.
 
-1. **BF diagonal boost**: +0.4 to all diagonal entries (stronger attractor)
-2. **RA inhibition amplification**: DMN-DAN off-diagonal × 1.5
-3. **MA synergy amplification**: VAN-FPN off-diagonal × 1.4
+### Transitions (`_check_transition`)
 
-### Safety: `_clamp_theta()`
+1. If `current_dwell < current_max_dwell`: no transition; return same state.
+2. If minimum dwell has elapsed: transition probability uses optional `policy_state_probs` from L2 (`MarkovBlanketL1L2` active). If provided, `p_stay` is the mass on the current state; transition probability is `max(1 - p_stay, floor)` with `floor = 1 / current_max_dwell`. If a transition fires, the next state is sampled — using **policy weights over exit candidates** when they sum positively, otherwise `STATE_TRANSITION_PROBS[level][current_state]`.
 
-- Off-diagonal row sum ≤ `MAX_STIFFNESS - 0.1` (MAX_STIFFNESS = 2.5)
-- Diagonal ≥ |sum of off-diagonal| (diagonal dominance)
+There is **no** `policy_drive` field on the blanket. Control is `mu_x` and `policy_state_probs`.
 
-## State Machine
+---
 
-| Parameter | Description |
-|-----------|-------------|
-| `dwell_counter` | Time spent in current state (incremented each step) |
-| `_dwell_duration` | Sampled from `Uniform(min, max)` per `DWELL_TIMES[level][state]` |
-| `dwell_progress` | `dwell_counter / _dwell_duration` ∈ [0, ∞) |
+## Constructor
 
-### Transition logic
+`Layer1Process(phenotype=None, seed=None, experience_level=None)` — if `experience_level` is `"expert"` or `"novice"` and `phenotype` is omitted, the corresponding [`PhenotypeConfig`](../model/phenotype.py) is used.
 
-```
-p_transition = min(1, dwell_progress + drive_boost)
-drive_boost = 0.01 * policy_drive      # from L2 active states
-```
+---
 
-If `p_transition > random()`:
+## Key methods
 
-1. Compute transition candidates from `STATE_TRANSITION_PROBS[level][s]`
-2. If dwell in MW state and `np.random.random() < 0.6`: force dominant thoughtseed selection
-   - This creates a "mind-wandering momentum" effect
-3. Otherwise: sample next state from transition distribution
-
-### Policy drive effect
-
-L2 can accelerate transitions via `policy_drive` (from policy inference). Higher policy drive → higher transition probability. This creates the action channel: L2 "pushes" L1 toward preferred states.
-
-## L2 Attractor Modulation
-
-When L2 provides `mu_x` (target network activations):
-
-```
-effective_mu = (1 - precision_gain) · μ_x(s) + precision_gain · mu_x
-```
-
-This blends the intrinsic attractor with L2's preferred network configuration.
-
-## Key Methods
-
-| Method | Description |
-|--------|-------------|
-| `update(active_states)` | Advance one timestep: check transition, apply MVOU dynamics |
-| `_check_transition(drive)` | Decide whether to transition states |
-| `_get_attractor(state)` | Get μ_x for current state and experience level |
-| `_get_coupling(state)` | Build Θ matrix with expert modifications |
-| `_clamp_theta(theta)` | Enforce numerical stability constraints |
-| `_expert_modifications(theta, state)` | Apply expert-specific Θ modifications |
-| `reset()` | Reset to initial state (breath_focus) with fresh dwell |
+| Method | Role |
+|--------|------|
+| `update(active_states)` | `_check_transition`, then MVOU step; returns `(network_acts dict, state)` |
+| `_check_transition(policy_state_probs)` | Dwell-gated transition sampling |
+| `_get_attractor` / `_get_coupling` | Profile vector and Θ matrix |
+| `_clamp_theta` | Numerical stability |
+| `reset(state='breath_focus')` | Reset networks and resample dwell |

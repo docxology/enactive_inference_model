@@ -6,11 +6,11 @@
 
 ## Project Identity
 
-**Repository**: `enactive_inference_model`
-**Domain**: Computational neuroscience / Active Inference / Vipassana meditation modeling
-**Language**: Python 3.9+
-**Framework**: PyTorch (neural network components), NumPy (numerical), Matplotlib/Seaborn (visualization)
-**Version**: 1.0.0 (see `__init__.py`)
+**Repository**: `enactive_inference_model`  
+**Domain**: Computational neuroscience / Active Inference / Vipassana meditation modeling  
+**Language**: Python 3.9+  
+**Framework**: PyTorch (neural network components), NumPy (numerical), Matplotlib/Seaborn (visualization)  
+**Version**: 1.0.0 (see [`__init__.py`](__init__.py))
 
 ---
 
@@ -25,10 +25,11 @@ Layer 3 (Metacognition)  ←→  Markov Blanket L2↔L3  ←→  Layer 2 (Recogn
 | Layer | Module | Class | Role |
 |:---:|--------|-------|------|
 | L1 | `model/l1_generative_process.py` | `Layer1Process` | MVOU brain network dynamics with state-dependent coupling |
-| L2 | `model/l2_recognition.py` | `Layer2Agent`, `MeditationVAE` | VAE encoder/decoder + forward model + policy inference |
-| L3 | `model/l3_metacognition.py` | `Layer3Monitor` | Meta-awareness from weighted thoughtseeds |
+| L2 | `model/l2_recognition.py` | `Layer2Agent`, `ThoughtseedModel` (`MeditationVAE` alias) | Encoder/decoder + forward model + EFE policy evaluation |
+| L3 | `model/l3_metacognition.py` | `Layer3Monitor` | Policy–habit conflict meta-awareness; `select_policy` |
 | — | `model/markov_blankets.py` | `MarkovBlanket`, `MarkovBlanketL1L2`, `MarkovBlanketL2L3` | Sensory/active state interfaces |
-| — | `model/training_loop.py` | `MeditationTrainer` | BPTT orchestrator with loss balancing |
+| — | `model/phenotype.py` | `PhenotypeConfig`, `EXPERT_PHENOTYPE`, `NOVICE_PHENOTYPE` | Per-phenotype learning and L1 scaling |
+| — | `model/training_loop.py` | `MeditationTrainer`, `train_meditation_model`, `train_meditation` | Variational EM / BPTT orchestrator |
 
 ---
 
@@ -36,14 +37,15 @@ Layer 3 (Metacognition)  ←→  Markov Blanket L2↔L3  ←→  Layer 2 (Recogn
 
 ```
 enactive_inference_model/
-├── model/              # Core hierarchical model (5 files, ~1130 lines)
-├── utils/              # Configuration + math utilities (2 files, ~356 lines)
-├── viz/                # Visualization modules (8 files, ~970 lines)
-├── data/               # Training outputs (JSON)
-├── figures/            # Generated figures (PDF/JPG)
-├── run_enactive_inference.py   # CLI entry point
-├── __init__.py         # Package-level exports
-└── requirements.txt    # Dependencies
+├── model/                 # l1, l2, l3, markov_blankets, phenotype, training_loop
+├── utils/                 # config.py, math_utils.py, extract_stats.py, __init__.py
+├── viz/                   # analysis_utils, analysis, convergence, hierarchy, radar_plot, attractors, animations, plotting_utils
+├── data/                  # Saved JSON trajectories
+├── figures/               # Generated PDF figures
+├── tests/                 # Pytest modules
+├── run_enactive_inference.py
+├── __init__.py
+└── requirements.txt
 ```
 
 ---
@@ -56,126 +58,77 @@ All methods must use **real implementations**. No mock objects, stub functions, 
 
 ### Numerical Stability
 
-- All probability values are clamped to `[CLIP_MIN, CLIP_MAX]` (default: `[0.05, 0.9]`)
-- Log-probability inputs use `clamp_for_log(x, EPS)` to avoid `log(0)`
-- `EPS = 1e-6` is the global epsilon (defined in `utils/config.py`)
-- Softmax uses max-subtraction for numerical stability
-- Forward weight `w_fwd` is clamped to `[0.5, 2.0]`
-- Gradient clipping at `max_norm=1.0` in BPTT
+- Activations and probabilities use `CLIP_MIN` / `CLIP_MAX` from `utils/config.py` (default `[0.05, 0.9]` where applied)
+- `EPS = 1e-6` is the global epsilon (`utils/config.py`)
+- BPTT: `clip_grad_norm_(agent.parameters(), max_norm=1.0)` after each M-step
 
 ### Tensor Conventions
 
 - Network activations `x ∈ ℝ⁴` ordered as `[DMN, VAN, DAN, FPN]`
 - Thoughtseed activations `z ∈ [0,1]⁵` ordered as `[attend_breath, pain_discomfort, pending_tasks, aha_moment, equanimity]`
-- Use `networks_to_tensor()` from `utils/math_utils.py` to convert dict → tensor
-- Use `to_float()` for any scalar extraction from tensors
+- Use `networks_to_tensor()` from `utils/math_utils.py` for dict → tensor
+- Use `to_float()` for scalar extraction from tensors
 
 ### State Names
 
-Always use full internal names, never abbreviations in code:
+Always use full internal names in code:
 
 - `'breath_focus'`, `'mind_wandering'`, `'meta_awareness'`, `'redirect_attention'`
-- Abbreviations (BF, MW, MA, RA) are for display only (see `viz/plotting_utils.py`)
+- Abbreviations (BF, MW, MA, RA) are for display only (`viz/plotting_utils.py`)
 
 ---
 
 ## Module Details
 
-### `utils/config.py` — Central Configuration
+### `utils/config.py`
 
-All model constants live here. Key sections:
+- `STATES`, `NETWORKS`, `THOUGHTSEEDS`, `THETA_BASE`, `NETWORK_PROFILES`, `DWELL_TIMES`, `STATE_TRANSITION_PROBS`, `THOUGHTSEED_STATE_PRIORS`, `LEARNING_RATES`, `BPTT_STEPS`, `TRAIN_STEPS`, `EVAL_STEPS`, `PLOT_STEPS`, `TOTAL_STEPS`
+- Helpers: `get_policy_candidate_order`, `get_exit_transition_probs`
+- Theta: positive = inhibition, negative = synergy
 
-- `STATES`, `NETWORKS`, `THOUGHTSEEDS` — ordered lists (order matters for tensor alignment)
-- `THETA_BASE` — off-diagonal entries of MVOU coupling matrix per state
-- `NETWORK_PROFILES` — state × experience-level attractor means
-- `DWELL_TIMES` — min/max dwell ranges (seconds) per state and level
-- `STATE_TRANSITION_PROBS` — exit transition priors (exclude self-transitions)
-- `THOUGHTSEED_STATE_PRIORS` — thoughtseed activation baselines per state
-- `META_THOUGHTSEED_WEIGHTS` — state-dependent weighting for meta-awareness computation
-- `LEARNING_RATES` — expert: 0.02, novice: 0.01
+### `utils/math_utils.py`
 
-**Important**: Theta coupling: positive = inhibition, negative = synergy.
+Lean set: `to_float`, `clip_probability`, `softmax`, `policy_posterior`, `normalize_scores`, `normalize_belief`, `belief_entropy`, `policy_entropy`, `clamp_activation`, `ou_step_scalar`, `mse_error`, `recon_error`, `prior_error`, `forward_error`, `networks_to_tensor`
 
-### `utils/math_utils.py` — Mathematical Primitives
+### `model/l1_generative_process.py`
 
-Core functions for the active inference math:
+- MVOU dynamics, Euler integration (`N_SUBSTEPS = 2`)
+- `MarkovBlanketL1L2` active: `mu_x`, `policy_state_probs`
+- Constructor: `phenotype=` or `experience_level=` (`"expert"` / `"novice"`)
 
-- `bernoulli_kl(q, p, eps)` — elementwise Bernoulli KL divergence (mean over dims)
-- `bernoulli_nll(x_hat, x, eps)` — Bernoulli negative log-likelihood
-- `bernoulli_entropy(p, eps)` — Bernoulli entropy
-- `precision_from_surprisal(s, eps)` — `exp(-s)` clamped to [0,1]
-- `fuse_precision_logit(base, meta, eps)` — logit-space fusion of two precision signals
-- `policy_posterior(log_prior, g_vals, gamma)` — `softmax(log_prior - gamma * G)`
-- `policy_precision(pi, eps)` — `1 - H(q(π)) / log(N_π)`
-- `networks_to_tensor(dict, networks, device)` — ordered dict → stacked tensor
+### `model/l2_recognition.py`
 
-### `model/l1_generative_process.py` — Layer 1
+- `ThoughtseedModel`: encoder (with `LayerNorm` on logits), decoder, forward net
+- `Layer2Agent`: `infer_z_step`, `compute_vfe`, `evaluate_policies`, `action_from_policy`; compatibility `infer_z_from_x`, `infer_pi`
+- `MeditationVAE = ThoughtseedModel`
 
-`Layer1Process(nn.Module)`:
+### `model/l3_metacognition.py`
 
-- MVOU dynamics with Euler integration (2 substeps)
-- State machine with dwell-based transitions
-- Responds to L2 active states: `mu_x`, `precision_gain`, `noise_reduction`, `policy_drive`
-- Expert-specific Theta modifications (BF diagonal boost, RA inhibition, MA synergy)
-- `MAX_STIFFNESS = 2.5` prevents numerical blowup
+- `update_meta_awareness_from_conflict`, `select_policy`, `update_policy_state`
+- No `META_THOUGHTSEED_WEIGHTS` in config
 
-### `model/l2_recognition.py` — Layer 2
+### `model/markov_blankets.py`
 
-`MeditationVAE(nn.Module)`:
+- Strict key sets; `MarkovBlanketL2L3` default `precision_sensory=0.5` on reset
 
-- 3-layer encoder/decoder (4↔32↔32↔5) with Sigmoid output
-- Forward dynamics model (9→32→32→4) with Sigmoid output
+### `model/training_loop.py`
 
-`Layer2Agent(nn.Module)`:
+- `BPTT_STEPS` from config (25): E-step buffer then M-step
+- `train_meditation_model(phenotype, ...)` returns `(trainer, results)`; `train_meditation(experience_level, ...)` returns `results` dict only
 
-- `infer_z_from_x()` — bottom-up encoding
-- `update_posterior_z()` — fixed-step VI (2 steps, lr=0.2)
-- `infer_z_step()` — combined recognition + VI
-- `compute_vfe()` — variational free energy
-- `infer_pi()` — EFE-based policy inference with hazard-modulated action targeting
+### `viz/`
 
-### `model/l3_metacognition.py` — Layer 3
+| Module | Primary functions | Figures / role |
+|--------|-------------------|----------------|
+| `convergence.py` | `plot_convergence` | FigS1 |
+| `radar_plot.py` | `plot_comparison` | `fig3a.pdf` |
+| `analysis_utils.py` | `plot_fe_and_dwell`, `plot_transitions`, `prepare_tail_data`, `compute_metrics` | `fig3b.pdf`, `fig3c.pdf` |
+| `hierarchy.py` | `plot_hierarchy_continuous` | `fig4a.pdf`, `fig4b.pdf` |
+| `attractors.py` | `plot_attractor_pca` | `fig5.pdf` |
+| `analysis.py` | re-exports `compute_metrics`, `print_summary` | summaries |
+| `plotting_utils.py` | `set_plot_style`, `save_figure` | shared style |
 
-`Layer3Monitor(nn.Module)`:
-
-- Computes meta-awareness as weighted sum of thoughtseeds
-- EMA smoothing (α=0.1) on meta-awareness
-- Writes `meta_awareness` to L2↔L3 blanket sensory states
-
-### `model/markov_blankets.py` — Interfaces
-
-`MarkovBlanket` (base): dict-based sensory/active states with optional EMA smoothing.
-
-- `MarkovBlanketL1L2`: Networks → L2 (sensory), policy → L1 (active)
-- `MarkovBlanketL2L3`: Meta-awareness from L3 (sensory), precision → L2 (active)
-  - Defaults: `precision_sensory=0.5`, `policy_precision=1.0`
-
-### `model/training_loop.py` — BPTT Orchestrator
-
-`MeditationTrainer`:
-
-- 50-step BPTT windows with gradient accumulation
-- Auto-balanced forward weight via EMA ratio (`fw_min=0.5`, `fw_max=2.0`)
-- Recognition loss: full weight for expert, weak weight for novice (`lr_novice / lr_expert`)
-- Diagnostic logging every 500 steps
-- JSON serialization of full trajectory
-- `train_meditation()` convenience wrapper
-
-### `viz/` — Visualization Package
-
-| Module | Function | Figure |
-|--------|----------|--------|
-| `convergence.py` | `plot_convergence()` | FigS1: rolling loss + state occupancy |
-| `radar_plot.py` | `plot_comparison()` | Fig2a: radar network profiles |
-| `diagnostics.py` | `plot_fe_and_dwell()` | Fig2b: dwell bars + Welch's t-test |
-| `diagnostics.py` | `plot_transitions()` | Fig2c: transition heatmaps |
-| `hierarchy.py` | `plot_hierarchy()` | Fig3a/b: 3-layer dynamics |
-| `attractors.py` | `plot_attractor_pca()` | Fig4: PCA trajectories |
-| `analysis.py` | `compute_metrics()`, `print_summary()` | Summary statistics |
-| `analysis_utils.py` | `get_tail_window()`, etc. | Tail-window data extraction |
-| `plotting_utils.py` | `set_plot_style()`, `save_figure()` | Shared constants, colors, style |
-
-**Tail window**: Last 2000 steps (`TAIL_STEPS`) for converged-behavior analysis.
+Tail analysis length: `PLOT_STEPS` (2000); `viz/analysis_utils.TAIL_STEPS` aliases it.
 
 ---
 
@@ -183,63 +136,44 @@ Core functions for the active inference math:
 
 ### Adding a New State
 
-1. Add to `STATES` list in `config.py` (order matters)
-2. Add entries in `NETWORK_PROFILES`, `DWELL_TIMES`, `STATE_TRANSITION_PROBS`, `THOUGHTSEED_STATE_PRIORS`, `META_THOUGHTSEED_WEIGHTS`, `THETA_BASE`
-3. Add display name in `viz/plotting_utils.py` (`STATE_DISPLAY_NAMES`, `STATE_SHORT_NAMES`, `STATE_COLORS`)
+1. Add to `STATES` in `config.py` (order matters)
+2. Extend `NETWORK_PROFILES`, `DWELL_TIMES`, `STATE_TRANSITION_PROBS`, `THOUGHTSEED_STATE_PRIORS`, `THETA_BASE`
+3. Update display names / colors in `viz/plotting_utils.py`
+4. Update `STATES`-length logic in L3 / policies if needed
 
-### Adding a New Network
+### Adding a New Network or Thoughtseed
 
-1. Add to `NETWORKS` list in `config.py` (extends tensor dimension)
-2. Update all `NETWORK_PROFILES` entries
-3. Update all `THETA_BASE` coupling entries
-4. Update `NETWORK_COLORS` in `viz/plotting_utils.py`
-5. VAE input_dim will auto-adjust via `len(NETWORKS)`
+Extend ordered lists and **all** dependent tables; adjust `viz` colors. Layer 2 dimensions follow `len(NETWORKS)` and `len(THOUGHTSEEDS)`.
 
-### Adding a New Thoughtseed
+### Modifying Losses
 
-1. Add to `THOUGHTSEEDS` list in `config.py` (extends latent dimension)
-2. Update all `THOUGHTSEED_STATE_PRIORS` entries
-3. Update `META_THOUGHTSEED_WEIGHTS` if relevant to meta-awareness
-4. Update `THOUGHTSEED_COLORS` in `viz/plotting_utils.py`
-5. VAE latent_dim will auto-adjust via `len(THOUGHTSEEDS)`
-
-### Modifying Loss Functions
-
-- VFE terms are in `Layer2Agent.compute_vfe()` (`l2_recognition.py`)
-- Forward prediction error computed in `MeditationTrainer.step()` (`training_loop.py`)
-- Recognition loss computed in `MeditationTrainer.step()` (`training_loop.py`)
-- Auto-balanced forward weight ratio in `_loss_balance` dict
+- VFE: `Layer2Agent.compute_vfe`
+- Window loss: `MeditationTrainer._m_step` (VFE + forward + adaptive recognition scale)
 
 ### Visualization
 
-- All plots must use `set_plot_style()` and `save_figure()` from `plotting_utils.py`
-- Publication quality: 300 DPI, tight bounding box, DejaVu Sans font
-- State colors are standardized in `STATE_COLORS` dict
+Use `set_plot_style()` and `save_figure()` from `plotting_utils.py` for publication outputs.
 
 ---
 
-## Data Flow (Single Timestep)
+## Data Flow (training loop E-step, condensed)
 
-```
-1. L1.update(active_states)         → network_acts, state
-2. Blanket L1→L2 sensory update     → network_acts + dwell_progress
-3. Forward prediction error          → precision_base = exp(-S_forward)
-4. L2.infer_z_step()                → z_posterior, z_recognition
-5. L2.compute_vfe()                 → free_energy
-6. L3.update_meta_awareness()       → meta_awareness
-7. fuse_precision_logit()           → precision_sensory (L3→L2)
-8. L2.infer_pi()                    → policy prescription
-9. Blanket L2→L1 active update      → mu_x, policy_drive, etc.
-10. Accumulate step_loss (F + w_fwd·S + α_rec·L_rec)
-```
+1. L1 `update` with blanket active states → networks, state  
+2. L1→L2 sensory: networks + `dwell_progress`  
+3. L2 `infer_z_step` → VI-refined `z`  
+4. L2 `compute_vfe` (metric)  
+5. L2 `evaluate_policies` / EFE  
+6. L3 `update_meta_awareness_from_conflict` → meta-awareness  
+7. L3 `select_policy` → `q(π)`  
+8. L2 `action_from_policy` → `mu_x` blend for L1  
+9. M-step periodically on buffered VI-fixed `z*`
 
 ---
 
 ## Reproducibility
 
-- Seed both `torch.manual_seed(seed)` and `np.random.seed(seed)`
-- L1 uses its own `np.random.RandomState(seed)` for dwell/transition sampling
-- The `reseed_rng` flag in `MeditationTrainer.train()` enables isolated re-seeding
+- `torch.manual_seed`, `np.random.seed` in trainer; L1 uses `RandomState(seed)`
+- `MeditationTrainer.train(..., reseed_rng=True, run_seed=...)` for isolated runs
 
 ---
 
@@ -247,7 +181,7 @@ Core functions for the active inference math:
 
 | Path | Purpose |
 |------|---------|
-| `python run_enactive_inference.py run` | Train both phenotypes + generate all plots |
-| `python run_enactive_inference.py plot` | Regenerate plots from saved JSON |
-| `from model.training_loop import train_meditation` | Programmatic training API |
-| `from viz.analysis import compute_metrics` | Compute summary metrics from results |
+| `uv sync` then `uv run python run_enactive_inference.py` (repo root; default cmd `run`) | Install deps + train both phenotypes + write JSON + figures |
+| `uv run python run_enactive_inference.py plot` | Figures from saved JSON (`data/`; full run first) |
+| `from model.training_loop import train_meditation, train_meditation_model` | Programmatic training |
+| `from viz.analysis import compute_metrics` | Summary dict + `print_summary` |

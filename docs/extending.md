@@ -20,11 +20,9 @@ NETWORK_PROFILES['body_scan'] = {
     'novice': {'DMN': 0.35, 'VAN': 0.55, 'DAN': 0.45, 'FPN': 0.50},
 }
 
-# Add dwell times
-DWELL_TIMES['body_scan'] = {
-    'expert': {'min': 10, 'max': 25},
-    'novice': {'min': 8, 'max': 18},
-}
+# Add dwell times (seconds, per level)
+DWELL_TIMES['expert']['body_scan'] = (10, 25)
+DWELL_TIMES['novice']['body_scan'] = (8, 18)
 
 # Add transition probabilities (from body_scan → other states)
 STATE_TRANSITION_PROBS['expert']['body_scan'] = {
@@ -39,15 +37,10 @@ THOUGHTSEED_STATE_PRIORS['body_scan'] = {
     'pending_tasks': 0.10, 'aha_moment': 0.20, 'equanimity': 0.50,
 }
 
-# Add meta-awareness weights
-META_THOUGHTSEED_WEIGHTS['body_scan'] = {
-    'attend_breath': 0.3, 'aha_moment': 0.2, 'equanimity': 0.5,
-}
-
-# Add Theta coupling entries
+# Add Theta coupling entries (tuple keys for undirected pairs)
 THETA_BASE['body_scan'] = {
-    'DMN_VAN': 0.05, 'DMN_DAN': 0.08, 'DMN_FPN': 0.03,
-    'VAN_DAN': -0.05, 'VAN_FPN': -0.08, 'DAN_FPN': -0.05,
+    ('DMN', 'VAN'): 0.05,
+    ('DMN', 'DAN'): 0.08,
 }
 ```
 
@@ -59,13 +52,13 @@ STATE_SHORT_NAMES['body_scan'] = 'BS'
 STATE_COLORS['body_scan'] = '#9467bd'  # Purple
 ```
 
-### 3. Expert modifications (optional)
+### 3. Layer 3 / ignition (optional)
 
-In `model/l1_generative_process.py`, add to `_expert_modifications()` if needed.
+If the new state changes which thoughtseeds act as distractors, review the ignition gate in `Layer3Monitor.update_meta_awareness_from_conflict`.
 
 ### Automatic adjustments
 
-- Policy inference (`infer_pi()`) automatically iterates over all states
+- Policy candidates follow `STATES` via `get_policy_candidate_order`
 - All visualization functions iterate over `STATES` list
 - Transition matrix computation handles new state automatically
 
@@ -118,8 +111,6 @@ THOUGHTSEEDS = ['attend_breath', 'pain_discomfort', 'pending_tasks',
 THOUGHTSEED_STATE_PRIORS['breath_focus']['curiosity'] = 0.15
 # ... (repeat for all states)
 
-# Update meta-awareness weights if relevant
-META_THOUGHTSEED_WEIGHTS['meta_awareness']['curiosity'] = 0.3
 ```
 
 ### 2. `viz/plotting_utils.py`
@@ -130,46 +121,25 @@ THOUGHTSEED_COLORS['curiosity'] = '#e6beff'
 
 ### Automatic adjustments
 
-- VAE `latent_dim = len(THOUGHTSEEDS)` (auto-adjusts)
-- `mu_params` ParameterDict entries auto-size from priors
-- Meta-awareness weights default to 0 if not specified
+- `ThoughtseedModel` `latent_dim = len(THOUGHTSEEDS)` (auto-adjusts)
+- `mu_params` entries are built from `THOUGHTSEED_STATE_PRIORS` for each state
 - Hierarchy plots iterate over `THOUGHTSEEDS`
 
 ---
 
 ## Adding a New Loss Term
 
-### 1. Compute the loss in `training_loop.py`
+### 1. Extend `MeditationTrainer._m_step`
 
-```python
-# In MeditationTrainer.step()
-my_loss = compute_my_loss(activations, x_current)
-```
+Add terms to the per-window loss after reviewing how `vfe_terms`, `fwd_terms`, and `rec_terms` are combined.
 
-### 2. Add to step loss
-
-```python
-step_loss = step_loss + my_weight * my_loss
-```
-
-### 3. Track in history
-
-```python
-self._history['my_loss_history'].append(my_loss.item())
-```
-
-### 4. Include in result packaging
-
-```python
-# In _package_results()
-results['my_loss_history'] = self._history['my_loss_history']
-```
+### 2. Track in `_package_results` if you add new histories
 
 ---
 
-## Modifying the VAE Architecture
+## Modifying the recognition architecture
 
-In `model/l2_recognition.py`, modify `MeditationVAE.__init__()`:
+In `model/l2_recognition.py`, modify `ThoughtseedModel.__init__()`:
 
 ```python
 # Example: Add a third hidden layer
@@ -181,8 +151,9 @@ self.encoder = nn.Sequential(
     nn.Linear(32, 32),
     nn.ReLU(),
     nn.Linear(32, latent_dim),
-    nn.Sigmoid(),
+    nn.LayerNorm(latent_dim),
 )
+# followed by sigmoid inside encode()
 ```
 
 The forward model should also be updated to match:

@@ -48,7 +48,7 @@ class TestCheckTransition:
         l1.current_dwell = 0
         l1.current_max_dwell = 100  # Far from transition
         old_state = l1.current_state
-        l1._check_transition(policy_drive=0.0)
+        l1._check_transition()
         # With zero policy_drive and very early progress, should stay
         assert l1.current_state == old_state
 
@@ -68,7 +68,10 @@ class TestCheckTransition:
         l1.rng = MockRNG()
         
         old_state = l1.current_state
-        l1._check_transition(policy_drive=1.0)
+        stay = l1.current_state
+        l1._check_transition(
+            policy_state_probs={s: (0.0 if s == stay else 1.0 / 3.0) for s in STATES}
+        )
         # Now guaranteed to transition
         assert l1.current_state != old_state or l1.current_dwell <= 1
 

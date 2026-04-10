@@ -31,7 +31,7 @@ This directory contains modular, targeted documentation for the Enactive Inferen
 
 | Document | Description |
 |----------|-------------|
-| [figures.md](figures.md) | All 8 generated figures with interpretation guide |
+| [figures.md](figures.md) | Generated figure filenames and source modules (`fig3a`–`fig5`, FigS1) |
 | [visualization_api.md](visualization_api.md) | Plotting functions, style system, customization |
 
 ## Development

@@ -2,7 +2,7 @@
 
 > All configurable parameters with defaults, locations, and effects.
 
-**Source**: `utils/config.py`
+**Source**: [`utils/config.py`](../utils/config.py) (single source of truth; tables below match that file).
 
 ---
 
@@ -18,22 +18,29 @@ THOUGHTSEEDS = ['attend_breath', 'pain_discomfort', 'pending_tasks', 'aha_moment
 
 ---
 
-## Default Constants (`DEFAULTS`)
+## Scalars
 
-| Key | Value | Description |
-|-----|-------|-------------|
-| `CLIP_MIN` | 0.05 | Lower clamp for probabilities |
-| `CLIP_MAX` | 0.9 | Upper clamp for probabilities |
-| `DEFAULT_DT` | 0.2 | Integration timestep |
+| Name | Value | Description |
+|------|-------|-------------|
+| `CLIP_MIN` | 0.05 | Lower clamp for probabilities / activations |
+| `CLIP_MAX` | 0.9 | Upper clamp for probabilities / activations |
+| `DEFAULT_DT` | 0.2 | Layer 1 Euler integration timestep (seconds) |
+| `EPS` | 1e-6 | Numerical floor for logs and divisions |
+| `NOISE_LEVEL` | 0.002 | MVOU diffusion scale (used in latent OU updates) |
+| `BPTT_STEPS` | 25 | M-step window length (variational EM) |
+| `TRAIN_STEPS` | 8000 | Learning steps before frozen eval/plot phases |
+| `EVAL_STEPS` | 2000 | Frozen eval segment length |
+| `PLOT_STEPS` | 2000 | Final tail used for comparative figures |
+| `TOTAL_STEPS` | 12000 | `TRAIN_STEPS + EVAL_STEPS + PLOT_STEPS` |
+| `VI_STEPS` | 2 | Fixed-step VI refinement in Layer 2 |
+| `VI_LR` | 0.2 | VI gradient step size |
+| `GRAD_CLIP` | 5.0 | Clamp on VI gradients |
+| `STATE_BELIEF_VAR` | 0.1 | Softmax temperature for `q(s\|z)` |
+| `THETA_MW_DIAG` | 0.50 | Self-inhibition diagonal for `mind_wandering` |
+| `THETA_DEFAULT_DIAG` | 0.15 | Default self-inhibition diagonal for other states |
+| `THETA_BOOST_BF` | 0.4 | Expert breath-focus diagonal boost (when `theta_boost`) |
 
----
-
-## Process Noise
-
-| Parameter | Value | Description |
-|-----------|-------|-------------|
-| `NOISE_LEVEL` | 0.002 | MVOU process noise σ² |
-| `EPS` | 1e-6 | Numerical stability epsilon |
+`PRECISION_TAU = BPTT_STEPS * DEFAULT_DT` sets OU-style time constants for latent/meta dynamics.
 
 ---
 
@@ -42,6 +49,8 @@ THOUGHTSEEDS = ['attend_breath', 'pain_discomfort', 'pending_tasks', 'aha_moment
 ```python
 LEARNING_RATES = {'expert': 0.02, 'novice': 0.01}
 ```
+
+Recognition loss scaling in training is **adaptive** (mean VFE / mean encoder MSE), not a fixed novice multiplier.
 
 ---
 
@@ -53,10 +62,10 @@ State-conditioned network attractor means `μ_x(s)` by experience level:
 
 | State | DMN | VAN | DAN | FPN |
 |-------|:---:|:---:|:---:|:---:|
-| breath_focus | 0.40 | 0.45 | 0.60 | 0.65 |
-| mind_wandering | 0.65 | 0.50 | 0.40 | 0.50 |
-| meta_awareness | 0.40 | 0.80 | 0.42 | 0.55 |
-| redirect_attention | 0.35 | 0.50 | 0.78 | 0.70 |
+| breath_focus | 0.35 | 0.45 | 0.65 | 0.70 |
+| mind_wandering | 0.70 | 0.40 | 0.28 | 0.38 |
+| meta_awareness | 0.38 | 0.85 | 0.42 | 0.60 |
+| redirect_attention | 0.30 | 0.40 | 0.82 | 0.72 |
 
 ### Novice
 
@@ -65,58 +74,56 @@ State-conditioned network attractor means `μ_x(s)` by experience level:
 | breath_focus | 0.50 | 0.45 | 0.58 | 0.60 |
 | mind_wandering | 0.82 | 0.35 | 0.30 | 0.33 |
 | meta_awareness | 0.45 | 0.85 | 0.42 | 0.56 |
-| redirect_attention | 0.40 | 0.50 | 0.78 | 0.74 |
+| redirect_attention | 0.40 | 0.45 | 0.78 | 0.72 |
 
 ---
 
 ## Coupling Matrices (`THETA_BASE`)
 
-Off-diagonal entries of the MVOU coupling matrix per state (symmetric pairs):
+Off-diagonal entries (symmetric pairs). **Positive = inhibition, negative = synergy.**
 
 ### breath_focus
 
-| Pair | Value | Meaning |
-|------|:---:|---------|
-| (DMN, DAN) | +0.50 | Strong DMN-DAN inhibition |
-| (DAN, FPN) | +0.15 | Moderate DAN-FPN inhibition |
+| Pair | Value |
+|------|:-----:|
+| (DMN, DAN) / (DAN, DMN) | 0.40 / 0.60 |
+| (DAN, FPN) / (FPN, DAN) | 0.15 / 0.15 |
 
 ### mind_wandering
 
-| Pair | Value | Meaning |
-|------|:---:|---------|
-| (DMN, VAN) | −0.30 | DMN-VAN synergy |
-| (DMN, FPN) | −0.15 | DMN-FPN synergy |
+| Pair | Value |
+|------|:-----:|
+| (DMN, VAN) / (VAN, DMN) | −0.30 / −0.30 |
+| (DMN, FPN) / (FPN, DMN) | −0.15 / −0.15 |
 
 ### meta_awareness
 
-| Pair | Value | Meaning |
-|------|:---:|---------|
-| (VAN, FPN) | −0.75 | Strong VAN-FPN synergy |
-| (DMN, DAN) | −0.25 | DMN-DAN synergy |
-| (DMN, FPN) | −0.25 | DMN-FPN synergy |
+| Pair | Value |
+|------|:-----:|
+| (VAN, FPN) / (FPN, VAN) | 0.50 / 0.50 |
+| (DMN, DAN) / (DAN, DMN) | −0.25 / −0.25 |
+| (DMN, FPN) / (FPN, DMN) | −0.25 / −0.25 |
 
 ### redirect_attention
 
-| Pair | Value | Meaning |
-|------|:---:|---------|
-| (DMN, DAN) | −0.40 | DMN-DAN synergy |
-| (DMN, FPN) | −0.30 | DMN-FPN synergy |
-| (DAN, FPN) | +0.40 | DAN-FPN inhibition |
-
-**Sign convention**: Positive = inhibition, Negative = synergy. All entries are symmetric (pair and reverse pair have same value).
+| Pair | Value |
+|------|:-----:|
+| (DMN, DAN) / (DAN, DMN) | −0.40 / −0.40 |
+| (DMN, FPN) / (FPN, DMN) | −0.20 / −0.40 |
+| (DAN, FPN) / (FPN, DAN) | 0.40 / 0.40 |
 
 ---
 
 ## Dwell Times (`DWELL_TIMES`)
 
-Seconds range per state and level (sampled uniformly at each state entry):
+Seconds range per state and level (uniform draw on state entry; converted to steps via `DEFAULT_DT`):
 
 ### Expert
 
 | State | Min (s) | Max (s) |
 |-------|:---:|:---:|
-| breath_focus | 15 | 30 |
-| mind_wandering | 10 | 20 |
+| breath_focus | 15 | 25 |
+| mind_wandering | 10 | 18 |
 | meta_awareness | 3 | 6 |
 | redirect_attention | 3 | 6 |
 
@@ -124,8 +131,8 @@ Seconds range per state and level (sampled uniformly at each state entry):
 
 | State | Min (s) | Max (s) |
 |-------|:---:|:---:|
-| breath_focus | 8 | 15 |
-| mind_wandering | 18 | 35 |
+| breath_focus | 10 | 18 |
+| mind_wandering | 15 | 25 |
 | meta_awareness | 5 | 10 |
 | redirect_attention | 5 | 10 |
 
@@ -133,7 +140,7 @@ Seconds range per state and level (sampled uniformly at each state entry):
 
 ## State Transition Probabilities (`STATE_TRANSITION_PROBS`)
 
-Exit transition distribution (from state → to states, excluding self):
+Rows sum to 1; self-transitions excluded.
 
 ### Expert
 
@@ -150,36 +157,25 @@ Exit transition distribution (from state → to states, excluding self):
 |-----------|:---:|:---:|:---:|:---:|
 | breath_focus | — | 0.80 | 0.10 | 0.10 |
 | mind_wandering | 0.20 | — | 0.60 | 0.20 |
-| meta_awareness | 0.15 | 0.25 | — | 0.60 |
-| redirect_attention | 0.60 | 0.35 | 0.05 | — |
+| meta_awareness | 0.10 | 0.30 | — | 0.60 |
+| redirect_attention | 0.40 | 0.40 | 0.20 | — |
 
 ---
 
 ## Thoughtseed State Priors (`THOUGHTSEED_STATE_PRIORS`)
 
-Baseline thoughtseed activations per state:
-
 | State | attend_breath | pain_discomfort | pending_tasks | aha_moment | equanimity |
 |-------|:---:|:---:|:---:|:---:|:---:|
-| breath_focus | 0.85 | 0.20 | 0.05 | 0.15 | 0.45 |
-| mind_wandering | 0.15 | 0.65 | 0.60 | 0.15 | 0.10 |
-| meta_awareness | 0.25 | 0.20 | 0.20 | 0.85 | 0.35 |
-| redirect_attention | 0.70 | 0.15 | 0.15 | 0.25 | 0.85 |
+| breath_focus | 0.85 | 0.2 | 0.05 | 0.15 | 0.45 |
+| mind_wandering | 0.15 | 0.65 | 0.6 | 0.15 | 0.1 |
+| meta_awareness | 0.25 | 0.2 | 0.2 | 0.85 | 0.35 |
+| redirect_attention | 0.7 | 0.15 | 0.15 | 0.25 | 0.85 |
 
 ---
 
-## Meta-Awareness Weights (`META_THOUGHTSEED_WEIGHTS`)
+## Meta-awareness in code
 
-State-dependent thoughtseed weights for meta-awareness computation:
-
-| State | attend_breath | aha_moment | equanimity |
-|-------|:---:|:---:|:---:|
-| breath_focus | 0.25 | 0.25 | 0.35 |
-| mind_wandering | 0.15 | 0.20 | 0.25 |
-| meta_awareness | 0.15 | 0.60 | 0.35 |
-| redirect_attention | 0.30 | 0.25 | 0.40 |
-
-Only `attend_breath`, `aha_moment`, and `equanimity` contribute to meta-awareness. `pain_discomfort` and `pending_tasks` have zero weight in all states.
+Layer 3 meta-awareness is **not** a weighted sum of thoughtseeds from config. It is computed in [`model/l3_metacognition.py`](../model/l3_metacognition.py) as policy–habit conflict (see [`docs/layer3_metacognition.md`](layer3_metacognition.md)).
 
 ---
 
@@ -187,7 +183,5 @@ Only `attend_breath`, `aha_moment`, and `equanimity` contribute to meta-awarenes
 
 | Function | Description |
 |----------|-------------|
-| `get_params(experience_level)` | Returns `{'learning_rate': lr}` for the given level |
-| `get_thoughtseed_priors(state)` | Returns copy of `THOUGHTSEED_STATE_PRIORS[state]` |
-| `compute_meta_awareness(state, z_dict)` | Weighted sum of thoughtseeds using `META_THOUGHTSEED_WEIGHTS` |
-| `get_exit_transition_probs(level, state)` | Returns normalized exit probabilities |
+| `get_policy_candidate_order(current_state)` | Candidate policies: stay first, then other `STATES` in order |
+| `get_exit_transition_probs(experience_level, current_state)` | Normalized exit distribution for the discrete transition sampler |

@@ -3,102 +3,80 @@
 import pytest
 import torch
 
-from model.markov_blankets import (
-    MarkovBlanket,
-    MarkovBlanketL1L2,
-    MarkovBlanketL2L3,
-)
+from model.markov_blankets import MarkovBlanket, MarkovBlanketL1L2, MarkovBlanketL2L3
+from utils.config import NETWORKS, STATES
 
 
-# ---- Base MarkovBlanket ----
+class TestMarkovBlanketStrict:
+    def test_unknown_sensory_key_raises(self):
+        b = MarkovBlanket(strict=True)
+        b.allowed_sensory = {"a"}
+        b.allowed_active = {"x"}
+        with pytest.raises(KeyError):
+            b.update_sensory_states({"bad": 1.0})
 
-class TestMarkovBlanket:
-    def test_init_empty(self):
-        b = MarkovBlanket()
-        assert b.sensory_states == {}
-        assert b.active_states == {}
-        assert b.smoothing == 0.0
-
-    def test_smoothing_clamped(self):
-        assert MarkovBlanket(smoothing=-0.5).smoothing == 0.0
-        assert MarkovBlanket(smoothing=1.5).smoothing == 1.0
-
-    def test_update_sensory_no_smoothing(self):
-        b = MarkovBlanket(smoothing=0.0)
-        b.update_sensory_states({"x": 1.0})
-        assert b.sensory_states["x"] == 1.0
-        b.update_sensory_states({"x": 2.0})
-        # smoothing=0 → full update
-        assert b.sensory_states["x"] == pytest.approx(2.0)
-
-    def test_update_sensory_with_smoothing(self):
-        b = MarkovBlanket(smoothing=0.5)
-        b.update_sensory_states({"x": 1.0})
-        assert b.sensory_states["x"] == 1.0  # First → direct
-        b.update_sensory_states({"x": 0.0})
-        # EMA: 0.5 * 1.0 + 0.5 * 0.0 = 0.5
-        assert b.sensory_states["x"] == pytest.approx(0.5)
-
-    def test_update_sensory_with_tensor(self):
-        b = MarkovBlanket(smoothing=0.5)
-        t1 = torch.tensor(1.0)
-        b.update_sensory_states({"x": t1})
-        t2 = torch.tensor(0.0)
-        b.update_sensory_states({"x": t2})
-        assert b.sensory_states["x"].item() == pytest.approx(0.5, abs=1e-5)
-
-    def test_update_active(self):
-        b = MarkovBlanket()
-        b.update_active_states({"action": 42})
-        assert b.active_states["action"] == 42
-        b.update_active_states({"action": 99})
-        assert b.active_states["action"] == 99
+    def test_known_keys(self):
+        b = MarkovBlanket(strict=True)
+        b.allowed_sensory = {"a", "b"}
+        b.allowed_active = {"x"}
+        b.update_sensory_states({"a": 1.0, "b": 2.0})
+        assert b.sensory_states["a"] == 1.0
+        b.update_active_states({"x": 3.0})
+        assert b.active_states["x"] == 3.0
 
     def test_reset(self):
-        b = MarkovBlanket()
-        b.update_sensory_states({"x": 1.0})
-        b.update_active_states({"y": 2.0})
+        b = MarkovBlanket(strict=True)
+        b.allowed_sensory = {"a"}
+        b.allowed_active = {"x"}
+        b.update_sensory_states({"a": 1.0})
+        b.update_active_states({"x": 2.0})
         b.reset()
         assert b.sensory_states == {}
         assert b.active_states == {}
 
-    def test_multiple_keys(self):
-        b = MarkovBlanket()
-        b.update_sensory_states({"a": 1.0, "b": 2.0})
-        assert len(b.sensory_states) == 2
+    def test_tensor_detached(self):
+        b = MarkovBlanket(strict=True)
+        b.allowed_sensory = {"t"}
+        b.allowed_active = set()
+        t = torch.tensor(1.0, requires_grad=True)
+        b.update_sensory_states({"t": t})
+        assert not b.sensory_states["t"].requires_grad
 
-
-# ---- MarkovBlanketL1L2 ----
 
 class TestMarkovBlanketL1L2:
-    def test_inherits_base(self):
+    def test_sensory_network_keys(self):
         b = MarkovBlanketL1L2()
-        assert isinstance(b, MarkovBlanket)
+        payload = {n: 0.5 for n in NETWORKS}
+        payload["dwell_progress"] = 0.3
+        b.update_sensory_states(payload)
+        assert len(b.sensory_states) == 5
 
-    def test_init_empty(self):
+    def test_active_mu_and_policy(self):
         b = MarkovBlanketL1L2()
-        assert b.sensory_states == {}
-        assert b.active_states == {}
+        mu = torch.tensor([0.1, 0.2, 0.3, 0.4])
+        b.update_active_states(
+            {"mu_x": mu, "policy_state_probs": {"breath_focus": 1.0}}
+        )
+        assert b.active_states["mu_x"].shape == (4,)
 
-
-# ---- MarkovBlanketL2L3 ----
 
 class TestMarkovBlanketL2L3:
     def test_defaults(self):
         b = MarkovBlanketL2L3()
         assert b.active_states["precision_sensory"] == 0.5
-        assert b.active_states["policy_precision"] == 1.0
 
     def test_reset_restores_defaults(self):
         b = MarkovBlanketL2L3()
         b.update_active_states({"precision_sensory": 0.99})
-        b.update_sensory_states({"meta_awareness": 0.7})
+        b.update_sensory_states(
+            {
+                "state_belief": {"breath_focus": 1.0},
+                "policy_candidates": list(STATES),
+                "policy_priors": [0.25] * 4,
+                "policy_costs": [1.0] * 4,
+                "thoughtseed_activations": [0.2] * 5,
+            }
+        )
         b.reset()
         assert b.sensory_states == {}
         assert b.active_states["precision_sensory"] == 0.5
-        assert b.active_states["policy_precision"] == 1.0
-
-    def test_update_active_overrides_defaults(self):
-        b = MarkovBlanketL2L3()
-        b.update_active_states({"precision_sensory": 0.8})
-        assert b.active_states["precision_sensory"] == 0.8

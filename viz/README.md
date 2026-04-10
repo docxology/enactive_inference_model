@@ -1,12 +1,18 @@
 # Visualization Modules
 
-This directory handles all plotting and figure generation for the Enactive Inference Model publications and output training logs.
+Plotting and analysis for training outputs and publication figures.
 
-## Structure
+## Layout
 
-- `plotting_utils.py`: Centralized plot constants, styles (`set_plot_style()`, `save_figure()`), and figure standards.
-- `convergence.py`: Rolling loss and state occupancy plots.
-- `attractors.py`: PCA trajectories visualization.
-- `diagnostics.py`, `hierarchy.py`, `radar_plot.py`: Handlers for dwelling dynamics, layer communication flows, and behavioral signatures.
-- `analysis.py`, `analysis_utils.py`: Metrics aggregation scripts emphasizing behaviors across tail windows.
-- `animations.py`: Trajectory animation and interactive tracking over model epochs.
+| Module | Role |
+|--------|------|
+| `plotting_utils.py` | Style, colors, `set_plot_style`, `save_figure` |
+| `convergence.py` | FigS1 convergence diagnostics |
+| `radar_plot.py` | Radar / `fig3a` network profiles |
+| `analysis_utils.py` | Tail windows, dwell + transition plots (`fig3b`, `fig3c`), `compute_metrics`, `print_summary` |
+| `analysis.py` | Thin re-export of `compute_metrics` and `print_summary` from `analysis_utils` |
+| `hierarchy.py` | `plot_hierarchy_continuous` (`fig4a` / `fig4b`) |
+| `attractors.py` | PCA figure (`fig5`) |
+| `animations.py` | Optional trajectory animations |
+
+There is **no** `diagnostics.py`; dwell and transition plotting live in `analysis_utils.py`.
