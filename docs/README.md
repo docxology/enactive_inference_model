@@ -1,0 +1,44 @@
+# Documentation Index
+
+This directory contains modular, targeted documentation for the Enactive Inference Model.
+
+## Architecture & Theory
+
+| Document | Description |
+|----------|-------------|
+| [architecture.md](architecture.md) | Three-layer hierarchy, Markov blankets, data flow |
+| [equations.md](equations.md) | Full mathematical reference for all model equations |
+| [active_inference_primer.md](active_inference_primer.md) | Active inference concepts used in this model |
+
+## Model Components
+
+| Document | Description |
+|----------|-------------|
+| [layer1_generative_process.md](layer1_generative_process.md) | MVOU dynamics, coupling matrices, state transitions |
+| [layer2_recognition.md](layer2_recognition.md) | VAE architecture, variational inference, policy selection |
+| [layer3_metacognition.md](layer3_metacognition.md) | Meta-awareness computation and precision modulation |
+| [markov_blankets.md](markov_blankets.md) | Sensory/active state interfaces between layers |
+| [training.md](training.md) | BPTT loop, loss balancing, gradient management |
+
+## Configuration & Parameters
+
+| Document | Description |
+|----------|-------------|
+| [configuration.md](configuration.md) | All configurable parameters with defaults and effects |
+| [phenotypes.md](phenotypes.md) | Expert vs Novice differences and behavioral signatures |
+
+## Visualization
+
+| Document | Description |
+|----------|-------------|
+| [figures.md](figures.md) | All 8 generated figures with interpretation guide |
+| [visualization_api.md](visualization_api.md) | Plotting functions, style system, customization |
+
+## Development
+
+| Document | Description |
+|----------|-------------|
+| [AGENTS.md](AGENTS.md) | Agent development protocols and documentation management guidelines |
+| [api_reference.md](api_reference.md) | Public API: classes, functions, parameters |
+| [extending.md](extending.md) | How to add states, networks, thoughtseeds, loss terms |
+| [data_format.md](data_format.md) | JSON output schema and field descriptions |
