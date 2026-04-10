@@ -5,7 +5,7 @@ import os
 import numpy as np
 
 from viz.radar_plot import plot_comparison
-from viz.hierarchy import plot_hierarchy
+from viz.hierarchy import plot_hierarchy_continuous
 from viz.attractors import plot_attractor_pca
 from viz.analysis_utils import compute_network_profiles
 
@@ -31,12 +31,11 @@ class TestRadarPlot:
 
 class TestHierarchyPlot:
     def test_creates_file(self, expert_results, tmp_plot_path):
-        plot_hierarchy(expert_results, tmp_plot_path, level_name="Expert")
+        plot_hierarchy_continuous(expert_results, tmp_plot_path, level_name="Expert")
         assert os.path.exists(tmp_plot_path)
 
     def test_missing_data_safe(self, tmp_plot_path):
-        # Should catch error and return without crashing
-        plot_hierarchy({}, tmp_plot_path, "Expert")
+        plot_hierarchy_continuous({}, tmp_plot_path, "Expert")
         assert not os.path.exists(tmp_plot_path)
 
 

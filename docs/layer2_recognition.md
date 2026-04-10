@@ -2,8 +2,8 @@
 
 > VAE-based perception, variational inference, forward prediction, and policy selection.
 
-**Source**: `model/l2_recognition.py`
-**Classes**: `MeditationVAE(nn.Module)`, `Layer2Agent(nn.Module)`
+**Source**: [`model/l2_recognition.py`](../model/l2_recognition.py)  
+**Classes**: `ThoughtseedModel(nn.Module)`, `MeditationVAE` (alias), `Layer2Agent(nn.Module)`
 
 ---
 
@@ -14,19 +14,20 @@ Layer 2 is the **attentional agent** performing perception-action loops:
 1. **Perceive**: Encode 4 network activations → 5 thoughtseeds (VAE)
 2. **Refine**: Update beliefs via fixed-step variational inference
 3. **Evaluate**: Score candidate policies via expected free energy
-4. **Act**: Prescribe target activations and policy drive for Layer 1
+4. **Act**: Prescribe `mu_x` (target network activations) and `policy_state_probs` for Layer 1; the trainer may blend `mu_x` with state attractors using meta-awareness
 
-## VAE Architecture (`MeditationVAE`)
+## Recognition model (`ThoughtseedModel` / `MeditationVAE`)
 
 ### Encoder (recognition model)
 
 ```
 Linear(4 → 32) → ReLU
 Linear(32 → 32) → ReLU
-Linear(32 → 5) → Sigmoid
+Linear(32 → 5) → LayerNorm(5)
+Sigmoid
 ```
 
-Maps network activations to thoughtseed activations.
+Maps network activations to independent thoughtseed strengths in `[0,1]`.
 
 ### Decoder (generative model)
 
@@ -51,33 +52,17 @@ Predicts next-step network activations from current `(x, z)`. This model is used
 - Computing forward surprisal (precision calibration)
 - Evaluating expected free energy of candidate policies
 
-## State-specific decoding
+## State-conditioned priors
 
-`Layer2Agent` maintains `mu_params`: a `ParameterDict` mapping each state to its thoughtseed prior `μ_z(s)` (learnable). When decoding for a specific state:
+`Layer2Agent` holds frozen `mu_params[state]` tensors from `THOUGHTSEED_STATE_PRIORS` for VI and state-belief distance scoring.
 
-```python
-def decode_with_state(self, z_prime):
-    z_blended = 0.1 * z_prime + 0.9 * self.vae.decode(self.vae.encode(z_prime))
-    return self.vae.decode(z_blended)
-```
+## Perception: `infer_z_step(current_state, activations)`
 
-This blends the raw input with a "round-trip" VAE reconstruction for stability.
+Combines OU prior dynamics, bottom-up encoding, and fixed-step VI:
 
-## Perception: `infer_z_step()`
+- Returns `(z_posterior, z_recognition, z_prior)` tensors.
 
-Combines bottom-up encoding with fixed-step VI refinement:
-
-```python
-# 1. Bottom-up encoding
-z_recognition = self.infer_z_from_x(observed_networks)
-
-# 2. VI refinement
-z_posterior = self.update_posterior_z(
-    current_state, activations, observed_networks, z_recognition
-)
-```
-
-Returns both the refined posterior and the raw recognition output (for recognition loss).
+Use `infer_z_from_x()` when only the encoder output is needed (reads `blanket_l1l2.sensory_states`).
 
 ## Variational Inference: `update_posterior_z()`
 
@@ -171,23 +156,23 @@ Two-pass: compute q(π) → update γ → recompute q(π).
 mu_x = decode_with_state(μ_action)                  # Back to network space
 ```
 
-### Output prescription
+### `action_from_policy` output
 
-Returns dict with:
+Used by the trainer after `select_policy`:
 
-- `mu_x`: Target network activations for L1
-- `policy_drive`: Max off-diagonal posterior value
-- `policy_confidence`: `1 - H(q(π)) / log(N_π)`
-- `precision_gain`: `fuse_precision_logit(confidence, sensory_precision)`
-- `noise_reduction`: Same as `precision_gain`
+- `selected_action_mu`, `mu_x`, `policy_state_probs`
 
-## Key Methods
+The compatibility helper `infer_pi(z, state)` adds `precision_gain` and `policy_confidence` for tests/legacy callers; the main pipeline uses `evaluate_policies` + `action_from_policy`.
+
+## Key methods
 
 | Method | Returns | Description |
 |--------|---------|-------------|
-| `infer_z_from_x(nets)` | z tensor | Bottom-up VAE encoding |
-| `update_posterior_z(...)` | z tensor | Fixed-step VI refinement |
-| `infer_z_step(...)` | z, z_rec | Combined perception + VI |
-| `compute_vfe(...)` | F scalar | Variational free energy |
-| `infer_pi(z, state)` | dict | Full policy inference → prescription |
-| `decode_with_state(z)` | x tensor | Stabilized decoding |
+| `infer_z_from_x()` | z tensor | Encode current blanket sensory networks |
+| `update_posterior_z(...)` | z tensor | Fixed-step VI |
+| `infer_z_step(state, activations)` | 3 tensors | Posterior, recognition, OU prior |
+| `compute_vfe(...)` | scalar | VFE for VI / M-step |
+| `evaluate_policies` | dict | Candidates, priors, `g_vals`, EFE stats |
+| `action_from_policy` | dict | Decoded `mu_x` and policy masses |
+| `infer_pi(z, state)` | dict | Thin wrapper for quick policy + decode |
+| `decode_with_state(z)` | x tensor | Decoder to networks |

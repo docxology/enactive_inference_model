@@ -18,7 +18,7 @@ from utils.config import (
     THETA_MW_DIAG, THETA_DEFAULT_DIAG, THETA_BOOST_BF,
 )
 from utils.math_utils import clip_probability
-from model.phenotype import PhenotypeConfig, EXPERT_PHENOTYPE
+from model.phenotype import PhenotypeConfig, EXPERT_PHENOTYPE, NOVICE_PHENOTYPE
 
 class Layer1Process(nn.Module):
     """MVOU generative process for brain network dynamics."""
@@ -28,9 +28,18 @@ class Layer1Process(nn.Module):
     N_SUBSTEPS = 2
     INIT_ACTIVATION = 0.5
 
-    def __init__(self, phenotype: PhenotypeConfig = None, seed: Optional[int] = None):
+    def __init__(
+        self,
+        phenotype: PhenotypeConfig = None,
+        seed: Optional[int] = None,
+        experience_level: Optional[str] = None,
+    ):
         super().__init__()
 
+        if phenotype is None and experience_level is not None:
+            phenotype = (
+                EXPERT_PHENOTYPE if experience_level == "expert" else NOVICE_PHENOTYPE
+            )
         self.phenotype = phenotype if phenotype is not None else EXPERT_PHENOTYPE
         self.level = self.phenotype.level   # used for config table lookups
         self.dt = DEFAULT_DT

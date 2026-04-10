@@ -18,23 +18,35 @@ Fig. S1 is generated from the full run with eval and plot windows shaded.
 
 ## Quick Start
 
-Install dependencies:
+**Run commands from the repository root** (where `run_enactive_inference.py` lives). If you use `uv run python run_enactive_inference.py` from another directory, Python looks for that path relative to your current working directory and will fail.
+
+Create the project environment and install dependencies (including PyTorch):
 
 ```bash
-pip install -r requirements.txt
+uv sync
 ```
 
-Run the full pipeline:
+Run the full pipeline (train, save JSON, generate figures). The subcommand defaults to **`run`** when omitted:
 
 ```bash
-python -m run_enactive_inference run
+uv run python run_enactive_inference.py
 ```
 
-Generate plots from existing saved results:
+Equivalent explicit forms:
 
 ```bash
-python -m run_enactive_inference plot
+uv run python run_enactive_inference.py run
+uv run python -m run_enactive_inference
+uv run python -m run_enactive_inference run
 ```
+
+Generate plots only from previously saved results under `data/` (requires `training_results_expert_seed42.json` and `training_results_novice_seed42.json` from a prior full run):
+
+```bash
+uv run python run_enactive_inference.py plot
+```
+
+**Troubleshooting:** If you see `ModuleNotFoundError: No module named 'torch'`, you are not using the project environment. Use `uv sync` then `uv run ...` as above, or activate `.venv` after `uv sync` and run the same commands with `python` instead of `uv run python`.
 
 This project runs on CPU only; no GPU support is required or used.
 
@@ -46,7 +58,7 @@ This project runs on CPU only; no GPU support is required or used.
 
 - Layer 1 is a neural generative process over four large-scale networks (DMN, VAN, DAN, FPN) with four meditation regimes (BF, MW, MA, RA) and multivariate Ornstein-Uhlenbeck dynamics.
 - Layer 2 compresses network dynamics into five thoughtseeds, performs encoder/decoder inference, and evaluates expected free energy over stay/switch policy candidates.
-- Layer 3 computes meta-awareness as gated divergence between policy evidence and habit, then selects the policy posterior that regulates action selection.
+- Layer 3 computes meta-awareness from policy–habit conflict (KL-based), gated by thoughtseed “ignition,” then selects the policy posterior used for descending predictions.
 - L1 and L2 interact through a Markov blanket carrying network activity and dwell progress upward, and descending network predictions plus policy-state probabilities downward.
 - L2 and L3 interact through a Markov blanket carrying state belief, policy evidence, and thoughtseed activations upward, and sensory precision downward.
 

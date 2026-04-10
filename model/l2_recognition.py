@@ -22,7 +22,7 @@ from utils.config import (
     NOISE_LEVEL,
 )
 from .markov_blankets import MarkovBlanketL1L2, MarkovBlanketL2L3
-from .phenotype import PhenotypeConfig, EXPERT_PHENOTYPE
+from .phenotype import PhenotypeConfig, EXPERT_PHENOTYPE, NOVICE_PHENOTYPE
 from utils.math_utils import (
     recon_error,
     prior_error,
@@ -34,6 +34,8 @@ from utils.math_utils import (
     normalize_belief,
     ou_step_scalar,
     normalize_scores,
+    softmax,
+    policy_entropy,
 )
 
 class ThoughtseedModel(nn.Module):
@@ -97,11 +99,19 @@ class ThoughtseedModel(nn.Module):
 class Layer2Agent(nn.Module):
     """Attentional agent: thoughtseeds + recognition/decoder + EFE policy selection."""
     
-    def __init__(self, phenotype: PhenotypeConfig = None,
-                 blanket_l1l2: Optional[MarkovBlanketL1L2] = None,
-                 blanket_l2l3: Optional[MarkovBlanketL2L3] = None):
+    def __init__(
+        self,
+        phenotype: PhenotypeConfig = None,
+        blanket_l1l2: Optional[MarkovBlanketL1L2] = None,
+        blanket_l2l3: Optional[MarkovBlanketL2L3] = None,
+        experience_level: Optional[str] = None,
+    ):
         super().__init__()
 
+        if phenotype is None and experience_level is not None:
+            phenotype = (
+                EXPERT_PHENOTYPE if experience_level == "expert" else NOVICE_PHENOTYPE
+            )
         self.phenotype = phenotype if phenotype is not None else EXPERT_PHENOTYPE
         self.level = self.phenotype.level   # used for config table lookups
         
@@ -126,6 +136,11 @@ class Layer2Agent(nn.Module):
             "mu_stack",
             torch.stack([self.mu_params[s].detach() for s in STATES]),
         )
+
+    @property
+    def vae(self) -> "ThoughtseedModel":
+        """Alias for :attr:`thoughtseed_model` (same module; backward compatibility)."""
+        return self.thoughtseed_model
 
     def _precision_sensory(self, precision_sensory: Optional[float] = None) -> float:
         """Return single precision scalar (clipped) used for VI init blend and VFE reconstruction weight."""
@@ -245,6 +260,26 @@ class Layer2Agent(nn.Module):
                 z_var = z_var.detach().requires_grad_(True)
         
         return z_var.detach()
+
+    def infer_z_from_x(self) -> torch.Tensor:
+        """Encode current L1→L2 sensory networks to thoughtseeds (recognition only)."""
+        x = networks_to_tensor(self.blanket_l1l2.sensory_states, NETWORKS)
+        return self._encode_networks_to_z(x)
+
+    def infer_pi(self, z: torch.Tensor, state: str) -> Dict:
+        """Compatibility wrapper: policy evaluation + action from a simple posterior over candidates."""
+        state_belief = self.infer_state_belief(z)
+        ev = self.evaluate_policies(state, state_belief=state_belief)
+        g = np.array(ev["g_vals"], dtype=float)
+        logits = -g
+        q_pi = softmax(logits)
+        act = self.action_from_policy(q_pi.tolist(), ev["candidates"], ev["mu_candidates"])
+        prec = self._precision_sensory()
+        act["precision_gain"] = float(prec)
+        act["policy_confidence"] = float(
+            np.clip(1.0 - policy_entropy(q_pi) / max(np.log(max(len(q_pi), 2)), EPS), 0.0, 1.0)
+        )
+        return act
 
     def infer_z_step(
         self,
@@ -402,3 +437,7 @@ class Layer2Agent(nn.Module):
             'mu_x':               mu_x,
             'policy_state_probs': policy_state_probs,
         }
+
+
+# Backward-compatible name used in docs and tests
+MeditationVAE = ThoughtseedModel

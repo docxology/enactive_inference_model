@@ -28,7 +28,7 @@ from .l1_generative_process import Layer1Process
 from .l2_recognition import Layer2Agent
 from .l3_metacognition import Layer3Monitor
 from .markov_blankets import MarkovBlanketL1L2, MarkovBlanketL2L3
-from .phenotype import PhenotypeConfig, EXPERT_PHENOTYPE
+from .phenotype import PhenotypeConfig, EXPERT_PHENOTYPE, NOVICE_PHENOTYPE
 from utils.math_utils import (
     networks_to_tensor,
     mse_error,
@@ -40,7 +40,16 @@ from utils.math_utils import (
 class MeditationTrainer:
     """BPTT training for hierarchical meditation model."""
     
-    def __init__(self, phenotype: PhenotypeConfig = None, seed: int = 42):
+    def __init__(
+        self,
+        phenotype: PhenotypeConfig = None,
+        seed: int = 42,
+        experience_level: Optional[str] = None,
+    ):
+        if phenotype is None and experience_level is not None:
+            phenotype = (
+                EXPERT_PHENOTYPE if experience_level == "expert" else NOVICE_PHENOTYPE
+            )
         self.phenotype = phenotype if phenotype is not None else EXPERT_PHENOTYPE
         self.level = self.phenotype.level
         self.seed = seed
@@ -540,3 +549,32 @@ def train_meditation_model(
     if save_results:
         trainer.save_results(output_dir=output_dir, prefix='training_results')
     return trainer, results
+
+
+def train_meditation(
+    experience_level: str = "expert",
+    timesteps: int = 10000,
+    train_steps: Optional[int] = None,
+    seed: int = 42,
+    reseed_rng: bool = False,
+    run_seed: Optional[int] = None,
+    save_results: bool = True,
+    output_dir: str = "data/lean_results",
+) -> Dict:
+    """Train one run and return results dict only (convenience wrapper).
+
+    Maps ``experience_level`` to :class:`PhenotypeConfig` and delegates to
+    :func:`train_meditation_model`.
+    """
+    phenotype = EXPERT_PHENOTYPE if experience_level == "expert" else NOVICE_PHENOTYPE
+    _, results = train_meditation_model(
+        phenotype=phenotype,
+        timesteps=timesteps,
+        train_steps=train_steps,
+        seed=seed,
+        reseed_rng=reseed_rng,
+        run_seed=run_seed,
+        save_results=save_results,
+        output_dir=output_dir,
+    )
+    return results

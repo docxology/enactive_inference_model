@@ -59,14 +59,12 @@ In this model, blankets separate Layer 1 from Layer 2, and Layer 2 from Layer 3.
 
 ## Precision
 
-**Precision** is the inverse variance (confidence) of a signal. Higher precision = stronger influence. In this model:
+**Precision** is informal confidence weighting. In this codebase:
 
-- **Sensory precision** (π_w): How much to trust bottom-up observations vs. prior beliefs
-  - High π_w → weight recognition (encoder output)
-  - Low π_w → weight prior (state-conditioned priors)
-- **Policy precision** (γ): How confident the agent is in its policy selection
-  - High γ → one policy dominates
-  - Low γ → uniform policy distribution
+- **Sensory / forward precision**: `precision_sensory` on the L2↔L3 blanket is driven mainly by **forward prediction error** (surprisal) in the training loop; Layer 2 uses it inside VI and `compute_vfe` as a scalar weight.
+- **Policy precision γ**: In [`Layer3Monitor.select_policy`](../model/l3_metacognition.py), `gamma_eff` is set from **meta-awareness** \(m_t\) (clipped), scaling how strongly EFE costs \(G(\pi)\) reshape the policy posterior: `q(π) ∝ exp(log π_prior − γ · G̃)`.
+
+The primer’s π_w / γ story matches the *roles* of these signals; exact fusion rules are implementation-specific (see [`docs/layer3_metacognition.md`](layer3_metacognition.md) and [`model/training_loop.py`](../model/training_loop.py)).
 
 ## Thoughtseeds
 

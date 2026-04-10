@@ -2,75 +2,45 @@
 
 > How expert and novice meditators differ in dynamics, learning, and behavior.
 
+Phenotype-specific behavior is encapsulated in [`model/phenotype.py`](../model/phenotype.py) (`PhenotypeConfig`: `level`, `learning_rate`, `theta_boost`, `theta_scale`, `label`). Tables below reference [`utils/config.py`](../utils/config.py).
+
 ---
 
-## Overview
+## Learning
 
-The model implements two **phenotypes** — expert and novice — that differ in network dynamics, learning parameters, and behavioral signatures. These differences are grounded in meditation neuroscience research showing how practice shapes attentional dynamics.
+| Parameter | Expert | Novice |
+|-----------|:---:|:---:|
+| Adam learning rate (L2) | 0.02 | 0.01 |
+| `theta_boost` (extra BF stabilization in L1) | enabled | disabled |
+| `theta_scale` (global Θ scaling) | 1.1 | 1.0 |
 
-## Parameter Differences
+Recognition loss weight is **adaptive** in [`model/training_loop.py`](../model/training_loop.py) (`rec_scale = mean VFE / mean encoder MSE` within each M-step window), not a fixed novice multiplier.
 
-### Learning
+---
 
-| Parameter | Expert | Novice | Effect |
-|-----------|:---:|:---:|--------|
-| Learning rate | 0.02 | 0.01 | Faster convergence for experts |
-| Recognition loss weight (α_rec) | 1.0 | 0.5 | Experts develop stronger amortized recognition |
+## Dwell Times (seconds)
 
-### Dwell Times
+| State | Expert | Novice |
+|-------|--------|--------|
+| breath_focus | 15–25 | 10–18 |
+| mind_wandering | 10–18 | 15–25 |
+| meta_awareness | 3–6 | 5–10 |
+| redirect_attention | 3–6 | 5–10 |
 
-| State | Expert (s) | Novice (s) | Interpretation |
-|-------|:---:|:---:|--------|
-| Breath Focus | 15–30 | 8–15 | Experts sustain focus longer |
-| Mind Wandering | 10–20 | 18–35 | Novices wander longer before noticing |
-| Meta-Awareness | 3–6 | 5–10 | Brief in both; insight is fleeting |
-| Redirect Attention | 3–6 | 5–10 | Novices need more reorientation time |
+---
 
-### Transition Probabilities
+## Exit transition emphasis
 
-| Transition | Expert | Novice | Interpretation |
-|------------|:---:|:---:|--------|
-| BF → MW | 0.60 | 0.80 | Novices lose focus more easily |
-| MW → MA | 0.75 | 0.60 | Experts notice wandering faster |
-| MA → RA | 0.85 | 0.60 | Experts redirect more reliably |
-| RA → BF | 0.80 | 0.60 | Experts return to breath more effectively |
+When minimum dwell has elapsed, the next state is sampled from `STATE_TRANSITION_PROBS[level][state]` (optionally modulated by policy posteriors from Layer 2). See [`docs/configuration.md`](configuration.md) for full matrices.
 
-### Network Dynamics
+---
 
-| Parameter | Expert | Novice | Effect |
-|-----------|--------|--------|--------|
-| DMN in MW | 0.65 | 0.82 | Novices have stronger DMN activation during wandering |
-| DAN in BF | 0.60 | 0.58 | Experts engage slightly more dorsal attention |
-| FPN in BF | 0.65 | 0.60 | Experts engage more executive control during focus |
-| Θ(BF) diagonal | +0.4 boost | Base | Experts have a stronger breath-focus attractor |
-| Θ(RA) DMN-DAN | ×1.5 | Base | Expert RA state more strongly modulates DMN-DAN coupling |
-| Θ(MA) VAN-FPN | ×1.4 | Base | Expert MA state has stronger VAN-FPN synergy |
+## Network profiles
 
-## Behavioral Signatures
+Expert profiles show stronger DAN/FPN in `breath_focus` and lower DMN in `mind_wandering` versus novice (full tables in [`docs/configuration.md`](configuration.md)).
 
-### Expert
+---
 
-- **Stable breath focus**: Longer BF episodes with stronger DAN/FPN engagement
-- **Quick recovery**: Short MW → rapid MA recognition → efficient RA → back to BF
-- **Lower free energy**: More efficient inference, tighter prediction-observation coupling
-- **Strong amortized recognition**: Encoder accurately predicts VI-optimized posterior
-- **Narrower PCA basins**: Tighter attractor landscapes in thoughtseed space
+## Theta coupling
 
-### Novice
-
-- **DMN-dominant wandering**: High DMN activation (0.82) during prolonged MW episodes
-- **Slower recognition**: Weaker amortized inference → more reliance on iterative VI
-- **Broader exploration**: Wider traversal in PCA state space
-- **Less efficient transitions**: Lower transition probabilities toward adaptive states
-- **Higher variance**: More stochastic behavior across the Hasenkamp cycle
-
-## Implementation
-
-The phenotype differences are implemented across several modules:
-
-| Module | How phenotype matters |
-|--------|----------------------|
-| `config.py` | `NETWORK_PROFILES`, `DWELL_TIMES`, `STATE_TRANSITION_PROBS`, `LEARNING_RATES` |
-| `l1_generative_process.py` | `_expert_modifications()` applies Θ modifications |
-| `training_loop.py` | `rec_scale` computed from learning rate ratio |
-| `run_enactive_inference.py` | Both phenotypes trained sequentially with same seed |
+Experts apply `THETA_BOOST_BF` on the breath-focus diagonal when `theta_boost` is true; all levels use `theta_scale` from the phenotype.

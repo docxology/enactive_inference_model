@@ -1,168 +1,127 @@
 # Data Format
 
-> JSON output schema and field descriptions for training results.
+> JSON output schema for training results produced by [`MeditationTrainer.save_results`](../model/training_loop.py).
 
 ---
 
-## Output Files
+## Where files are written
 
-| File | Size | Description |
-|------|------|-------------|
-| `data/training_results_expert_seed42.json` | ~4.3 MB | Expert phenotype full trajectory |
-| `data/training_results_novice_seed42.json` | ~4.3 MB | Novice phenotype full trajectory |
+The JSON **schema** is the same everywhere; only the **directory** differs:
+
+| Entry point | Default directory | Example filenames |
+|-------------|-------------------|-------------------|
+| [`run_enactive_inference.py`](../run_enactive_inference.py) (default `run`) | `data/` (repo `data/`) | `training_results_expert_seed{seed}.json`, `training_results_novice_seed{seed}.json` |
+| [`train_meditation`](../model/training_loop.py) / [`MeditationTrainer.save_results`](../model/training_loop.py) | `data/lean_results/` unless you pass `output_dir` | Same `training_results_*` prefix by default |
+
+Use `output_dir` when calling `train_meditation(..., output_dir="data")` to match the CLI layout.
+
+The bundled pipeline run uses `TOTAL_STEPS` = 12 000 timesteps (`TRAIN_STEPS` + `EVAL_STEPS` + `PLOT_STEPS`).
 
 ---
 
-## JSON Schema
+## Top-level fields (actual schema)
 
-### Top-level fields
-
-| Field | Type | Length | Description |
-|-------|------|:---:|-------------|
-| `experience_level` | string | — | `"expert"` or `"novice"` |
-| `seed` | int | — | Random seed used (e.g., 42) |
-| `timesteps` | int | — | Total simulation steps (e.g., 10000) |
-
-### Trajectory histories
-
-All trajectory arrays have length = `timesteps`.
-
-| Field | Type | Element Type | Description |
-|-------|------|-------------|-------------|
-| `state_history` | array | string | State label at each timestep |
-| `free_energy_history` | array | float | VFE at each timestep |
-| `loss_history` | array | float | Total loss at each timestep |
-| `meta_awareness_history` | array | float | Meta-awareness [0, 1] at each timestep |
-| `action_errors_history` | array | float | Forward prediction error at each timestep |
-| `dominant_ts_history` | array | string | Most active thoughtseed at each timestep |
-
-### Network activations history
-
-| Field | Type | Element Type | Description |
-|-------|------|-------------|-------------|
-| `network_activations_history` | array | object | Network dict at each timestep |
-
-Each element is:
-
-```json
-{
-    "DMN": 0.342,
-    "VAN": 0.567,
-    "DAN": 0.789,
-    "FPN": 0.456
-}
-```
-
-### Thoughtseed activations history
-
-| Field | Type | Element Type | Description |
-|-------|------|-------------|-------------|
-| `thoughtseed_activations_history` | array | array[5] | Ordered thoughtseed values at each timestep |
-
-Each element is a 5-element array, ordered as `THOUGHTSEEDS`:
-
-```json
-[0.8, 0.1, 0.1, 0.05, 0.7]   // [attend_breath, pain_discomfort, pending_tasks, aha_moment, equanimity]
-```
-
-### Summary statistics
+These keys are exactly what [`_package_results`](../model/training_loop.py) writes:
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `final_free_energy` | float | VFE at last timestep |
-| `avg_dwell_times` | object | Mean dwell time per state |
-| `avg_action_errors` | object | Mean forward error per state |
-| `transition_matrix` | object | Nested dict: `{from_state: {to_state: probability}}` |
-| `transitions` | array | List of transition events |
+| `experience_level` | string | `"expert"` or `"novice"` |
+| `seed` | int | RNG seed |
+| `timesteps` | int | Length of history lists (= number of simulated steps) |
+| `free_energy_history` | array[float] | VFE metric per step |
+| `loss_history` | array[float] | Per-step loss proxy (see training loop metrics) |
+| `meta_awareness_history` | array[float] | L3 meta-awareness \(m_t\) |
+| `state_history` | array[string] | State label per step |
+| `transitions` | array[object] | State-change events (see below) |
+| `network_activations_history` | array[object] | Per-step `{DMN, VAN, DAN, FPN}` floats |
+| `thoughtseed_activations_history` | array[array] | Length-5 vectors, order of `THOUGHTSEEDS` |
+| `thoughtseed_prior_activations_history` | array[array] | Prior / auxiliary trajectory aligned with VI |
 
-### `avg_dwell_times` example
+**Not present** in the lean JSON (do not assume): `action_errors_history`, `dominant_ts_history`, `final_free_energy`, `avg_dwell_times`, `avg_action_errors`, `transition_matrix`. Derive dwells and transition statistics in analysis code (e.g. [`viz/analysis_utils.py`](../viz/analysis_utils.py)).
+
+---
+
+## `transitions` entries
+
+Each event has the form:
 
 ```json
 {
-    "breath_focus": 22.5,
-    "mind_wandering": 15.3,
-    "meta_awareness": 6.1,
-    "redirect_attention": 4.7
+  "timestamp": 121,
+  "from": "breath_focus",
+  "to": "mind_wandering",
+  "free_energy": 0.1298
 }
 ```
 
-### `transition_matrix` example
+`timestamp` is the simulation step index when the transition occurred.
+
+---
+
+## Example trajectory snippets
+
+### Network activations (one step)
 
 ```json
-{
-    "breath_focus": {
-        "mind_wandering": 0.72,
-        "meta_awareness": 0.18,
-        "redirect_attention": 0.10
-    },
-    "mind_wandering": {
-        "breath_focus": 0.08,
-        "meta_awareness": 0.77,
-        "redirect_attention": 0.15
-    },
-    ...
-}
+{ "DMN": 0.342, "VAN": 0.567, "DAN": 0.789, "FPN": 0.456 }
 ```
 
-### `transitions` example
+### Thoughtseeds (one step)
+
+Order: `attend_breath`, `pain_discomfort`, `pending_tasks`, `aha_moment`, `equanimity`.
 
 ```json
-[
-    {"step": 0, "from": null, "to": "breath_focus"},
-    {"step": 47, "from": "breath_focus", "to": "mind_wandering"},
-    {"step": 82, "from": "mind_wandering", "to": "meta_awareness"},
-    ...
-]
+[0.8, 0.1, 0.1, 0.05, 0.7]
 ```
 
 ---
 
-## Accessing Data Programmatically
-
-### Load results
+## Loading and analysis
 
 ```python
 import json
 
-with open('data/training_results_expert_seed42.json', 'r') as f:
+with open("data/training_results_expert_seed42.json") as f:
     results = json.load(f)
 
-# Access specific fields
-states = results['state_history']
-free_energy = results['free_energy_history']
-networks = results['network_activations_history']
-thoughtseeds = results['thoughtseed_activations_history']
+# Exact top-level keys (see table above; enforced in tests/results_schema.py)
+assert set(results) == {
+    "experience_level",
+    "seed",
+    "timesteps",
+    "free_energy_history",
+    "loss_history",
+    "meta_awareness_history",
+    "state_history",
+    "transitions",
+    "network_activations_history",
+    "thoughtseed_activations_history",
+    "thoughtseed_prior_activations_history",
+}
 ```
 
-### Tail window analysis
+Tail window and derived stats:
 
 ```python
 from viz.analysis_utils import get_tail_window, compute_network_profiles
 from utils.config import STATES, NETWORKS
 
 tail = get_tail_window(results, tail_steps=2000)
-profiles = compute_network_profiles(results, STATES, NETWORKS)
-# profiles['breath_focus'] = {'DMN': 0.40, 'VAN': 0.45, ...}
+profiles = compute_network_profiles(results, STATES, NETWORKS, tail_steps=2000)
 ```
 
-### Summary metrics
+Summary metrics:
 
 ```python
 from viz.analysis import compute_metrics
 
-metrics = compute_metrics(results)
-print(metrics['fe_reduction'])         # Free energy reduction
-print(metrics['avg_dwell_breath_focus'])  # Mean dwell for BF
-print(metrics['num_transitions'])      # Total state transitions
+m = compute_metrics(results, use_tail=True)
 ```
 
 ---
 
-## Numerical Notes
+## Numerical ranges
 
-- All float values are Python floats (not tensors)
-- Network activations are in [0.05, 0.9] (clamped)
-- Thoughtseed activations are in [0.05, 0.9] (clamped)
-- Meta-awareness is in [0, 1]
-- Free energy and loss can be any positive float
-- Transition matrix rows sum to 1 (excluding self-transitions)
+- Network activations: clamped in L1 to `[CLIP_MIN, CLIP_MAX]` (typically 0.05–0.9).
+- Thoughtseeds: typically in the same range after VI/clamping.
+- Meta-awareness: in \([0, 1]\) after L3 update.

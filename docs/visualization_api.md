@@ -2,7 +2,7 @@
 
 > Plotting functions, style system, and customization.
 
-**Source**: `viz/` package (8 modules)
+**Source**: `viz/` package (`analysis_utils`, `analysis`, `convergence`, `hierarchy`, `radar_plot`, `attractors`, `animations`, `plotting_utils`)
 
 ---
 
@@ -130,7 +130,7 @@ Radar plots comparing network activation profiles.
 
 ### `plot_fe_and_dwell(novice_data, expert_data, save_path)`
 
-**Module**: `viz/diagnostics.py`
+**Module**: `viz/analysis_utils.py`
 
 Dwell time bar chart with Welch's t-test significance brackets.
 
@@ -140,11 +140,13 @@ Dwell time bar chart with Welch's t-test significance brackets.
 - `expert_data`: Full training results dict
 - `save_path`: Output file path
 
+**Save log**: `save_figure` uses the label `fig3b_dwell`; the bundled CLI writes `figures/fig3b.pdf` (see [figures.md](figures.md)).
+
 ---
 
 ### `plot_transitions(novice_data, expert_data, save_path)`
 
-**Module**: `viz/diagnostics.py`
+**Module**: `viz/analysis_utils.py`
 
 Side-by-side state transition probability heatmaps.
 
@@ -156,15 +158,15 @@ Side-by-side state transition probability heatmaps.
 
 ---
 
-### `plot_hierarchy(data, save_path, level_name)`
+### `plot_hierarchy_continuous(data, save_path, level_name)`
 
 **Module**: `viz/hierarchy.py`
 
-Three-panel hierarchical dynamics plot (L3 → L2 → L1).
+Three-panel hierarchical dynamics plot (L3 meta-awareness → L2 thoughtseed traces → L1 networks).
 
 **Parameters**:
 
-- `data`: Full training results dict (requires `state_history`, `meta_awareness_history`, `network_activations_history`, `dominant_ts_history`)
+- `data`: Results dict with `state_history`, `meta_awareness_history`, `network_activations_history`, `thoughtseed_activations_history` (and optionally `thoughtseed_prior_activations_history`)
 - `save_path`: Output file path
 - `level_name`: Display label (e.g., "Expert", "Novice")
 
@@ -189,13 +191,13 @@ PCA trajectory visualizations for L2 thoughtseeds and L1 networks.
 
 ### `compute_metrics(results)` → dict
 
-**Module**: `viz/analysis.py`
+**Module**: `viz/analysis_utils.py` (also importable from `viz/analysis`)
 
-Returns summary metrics including: `timesteps`, `experience_level`, `analyzed_steps`, `num_transitions`, `initial_fe`, `final_fe`, `fe_reduction`, `avg_dwell_*`, `action_error_*`, `mw_to_ma_rate`.
+Returns summary metrics including: `timesteps`, `experience_level`, `analyzed_steps`, `num_transitions`, `initial_fe`, `final_fe`, `fe_reduction`, `avg_dwell_*`, `mw_to_ma_rate`.
 
 ### `print_summary(results)`
 
-**Module**: `viz/analysis.py`
+**Module**: `viz/analysis_utils.py` (also `viz/analysis`)
 
 Prints formatted summary to console.
 

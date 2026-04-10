@@ -2,15 +2,39 @@
 
 One run per phenotype: TRAIN_STEPS (learning), EVAL_STEPS (frozen, Fig S1), PLOT_STEPS (frozen, fig3-fig5).
 
-Usage:
-    python run_enactive_inference.py run
-    python run_enactive_inference.py plot
+Usage (from repository root; optional subcommand defaults to run):
+    uv sync && uv run python run_enactive_inference.py
+    uv run python run_enactive_inference.py plot
 """
 
 import argparse
 import json
 import logging
+import sys
 from pathlib import Path
+
+
+def _ensure_pytorch() -> None:
+    """Exit with instructions if this interpreter lacks project dependencies."""
+    try:
+        import torch  # noqa: F401
+    except ModuleNotFoundError:
+        print(
+            "Missing dependency: PyTorch is not installed for this Python interpreter.\n"
+            "\n"
+            "From the repository root, use the project environment (not conda base):\n"
+            "  uv sync\n"
+            "  uv run python run_enactive_inference.py\n"
+            "\n"
+            "Or activate the venv uv created, then run with that python:\n"
+            "  source .venv/bin/activate   # Windows: .venv\\Scripts\\activate\n"
+            "  python run_enactive_inference.py\n",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
+
+
+_ensure_pytorch()
 
 from model.training_loop import train_meditation_model
 from model.phenotype import EXPERT_PHENOTYPE, NOVICE_PHENOTYPE
@@ -200,7 +224,7 @@ def _load_results():
         print("ERROR: Could not find saved results:")
         print(f"  Looking for: {expert_path}")
         print(f"  Looking for: {novice_path}")
-        print("\nRun 'python run_enactive_inference.py run' first to generate results.")
+        print("\nRun 'python run_enactive_inference.py' (or '... run') first to generate results.")
         return None, None
 
     print(f"\nLoading results from {OUTPUT_DIR}/...")
@@ -211,14 +235,18 @@ def _load_results():
     return expert_results, novice_results
 
 
-def main():
+def build_parser() -> argparse.ArgumentParser:
+    """CLI parser; command defaults to run when omitted."""
     parser = argparse.ArgumentParser(
         description="Lean meditation model: train -> eval -> plot (one run per phenotype)",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
-Commands:
+Commands (optional; default is run):
   run   - Train then eval+plot (frozen); save one file per phenotype; then plot
   plot  - Generate plots from previously saved results
+
+Omitting the command is the same as run. Run this script from the repository
+root (or pass the full path to run_enactive_inference.py).
 
 Structure: TRAIN_STEPS (learning) -> EVAL_STEPS (Fig S1) -> PLOT_STEPS (fig3-fig5).
         """,
@@ -226,11 +254,18 @@ Structure: TRAIN_STEPS (learning) -> EVAL_STEPS (Fig S1) -> PLOT_STEPS (fig3-fig
 
     parser.add_argument(
         "command",
+        nargs="?",
+        default="run",
         type=str,
         choices=["run", "plot"],
-        help='"run" for train+eval+plot, "plot" for visualization only',
+        help='run = train+eval+plot; plot = visualization only (default: %(default)s)',
     )
 
+    return parser
+
+
+def main():
+    parser = build_parser()
     args = parser.parse_args()
 
     if args.command == "run":

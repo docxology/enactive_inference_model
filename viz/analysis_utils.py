@@ -1,11 +1,14 @@
 """Analysis utility functions for lean meditation model."""
 
-from typing import Dict, List
+from typing import Any, Dict, List
 from pathlib import Path
 import numpy as np
 import matplotlib.pyplot as plt
 
 from utils.config import PLOT_STEPS, STATES
+
+# Alias used by tests and legacy docs (plot window = tail analysis length)
+TAIL_STEPS = PLOT_STEPS
 from viz.plotting_utils import (
     STATE_COLORS,
     STATE_DISPLAY_NAMES,
@@ -15,6 +18,7 @@ from viz.plotting_utils import (
 
 __all__ = [
     "PLOT_STEPS",
+    "TAIL_STEPS",
     "get_tail_window",
     "prepare_tail_data",
     "get_dwell_run_lengths",
@@ -25,6 +29,8 @@ __all__ = [
     "compute_tail_statistics",
     "compute_network_profiles",
     "compute_thoughtseed_means",
+    "compute_metrics",
+    "print_summary",
 ]
 
 
@@ -249,6 +255,88 @@ def compute_tail_statistics(results: Dict, states: List[str],
     return {'dwell_times': avg_dwell, 'transition_matrix': trans_matrix}
 
 
+def compute_metrics(
+    results: Dict,
+    use_tail: bool = True,
+    tail_steps: int = PLOT_STEPS,
+) -> Dict[str, Any]:
+    """Aggregate summary metrics from a full training results dict.
+
+    When ``use_tail`` is True, metrics use the last ``tail_steps`` timesteps
+    (or the full run if shorter than ``tail_steps``).
+    """
+    state_history = results.get("state_history") or []
+    n = len(state_history)
+    if n == 0:
+        return {
+            "experience_level": results.get("experience_level", ""),
+            "timesteps": int(results.get("timesteps", 0)),
+            "analyzed_steps": 0,
+        }
+
+    if use_tail:
+        tw = min(tail_steps, n)
+        slice_data = get_tail_window(results, tw)
+        analyzed_steps = tw
+    else:
+        slice_data = results
+        analyzed_steps = n
+
+    sh = slice_data.get("state_history") or []
+    num_transitions = sum(1 for i in range(1, len(sh)) if sh[i] != sh[i - 1])
+    mw_to_ma = sum(
+        1
+        for i in range(1, len(sh))
+        if sh[i - 1] == "mind_wandering" and sh[i] == "meta_awareness"
+    )
+    mw_to_ma_rate = float(mw_to_ma / max(num_transitions, 1))
+
+    dwell_runs = get_dwell_times(slice_data, STATES)
+    out: Dict[str, Any] = {
+        "experience_level": results.get("experience_level", ""),
+        "timesteps": n,
+        "analyzed_steps": analyzed_steps,
+        "num_transitions": num_transitions,
+        "mw_to_ma_rate": mw_to_ma_rate,
+    }
+    for s in STATES:
+        runs = dwell_runs.get(s) or []
+        out[f"avg_dwell_{s}"] = float(np.mean(runs)) if runs else 0.0
+
+    fe = slice_data.get("free_energy_history") or []
+    if fe:
+        out["initial_fe"] = float(fe[0])
+        out["final_fe"] = float(fe[-1])
+        out["fe_reduction"] = float(fe[0] - fe[-1])
+    else:
+        out["initial_fe"] = 0.0
+        out["final_fe"] = 0.0
+        out["fe_reduction"] = 0.0
+
+    return out
+
+
+def print_summary(results: Dict) -> None:
+    """Print a short human-readable summary to stdout."""
+    m = compute_metrics(results, use_tail=True)
+    label = str(m.get("experience_level", "")).upper()
+    print(f"\n{'=' * 60}")
+    print(f"MEDITATION TRAINING SUMMARY: {label}")
+    print(f"{'=' * 60}")
+    print(f"Timesteps: {m.get('timesteps')} (analyzed tail: {m.get('analyzed_steps')})")
+    print("Free Energy:")
+    print(f"  initial: {m.get('initial_fe', 0):.6f}")
+    print(f"  final:   {m.get('final_fe', 0):.6f}")
+    print(f"  reduction: {m.get('fe_reduction', 0):.6f}")
+    print("Average Dwell Times (tail window, timestep units):")
+    for s in STATES:
+        key = f"avg_dwell_{s}"
+        print(f"  {s}: {m.get(key, 0):.2f}")
+    print(f"Transitions (tail): {m.get('num_transitions', 0)}")
+    print(f"MW→MA rate: {m.get('mw_to_ma_rate', 0):.4f}")
+    print(f"{'=' * 60}\n")
+
+
 # ---------------------------------------------------------------------------
 # Plot helpers (centralized)
 # ---------------------------------------------------------------------------
@@ -380,7 +468,7 @@ def plot_fe_and_dwell(novice_data: dict, expert_data: dict, save_path: str):
     ax2.grid(True, axis='y', linestyle='--', alpha=0.3)
     ax2.set_axisbelow(True)
 
-    save_figure(fig, Path(save_path), "Fig2B_Dwell")
+    save_figure(fig, Path(save_path), "fig3b_dwell")
     plt.close(fig)
 
 

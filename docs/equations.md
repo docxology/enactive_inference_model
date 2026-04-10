@@ -18,7 +18,7 @@ All equations reference the active inference literature and map directly to code
 | `Θ(s)` | ℝ⁴ˣ⁴ | `THETA_BASE[s]` + modifications | State-conditioned coupling matrix |
 | `σ²` | scalar | `NOISE_LEVEL = 0.002` | MVOU process noise variance |
 | `ε` | scalar | `EPS = 1e-6` | Numerical stability epsilon |
-| `dt` | scalar | `DEFAULTS['DEFAULT_DT'] = 0.2` | Integration timestep |
+| `dt` | scalar | `DEFAULT_DT = 0.2` (`utils/config.py`) | Integration timestep |
 
 ---
 
@@ -205,65 +205,52 @@ Two-pass computation: first compute q(π) with previous γ, then update γ from 
 
 ## Layer 3: Meta-Awareness
 
-### Weighted sum
+Meta-awareness is a **policy–habit conflict** signal, not a config-weighted sum of thoughtseeds.
 
-```python
-# Code: config.py, compute_meta_awareness()
-meta = (Σ_i w_i · z_i) / (Σ_i w_i)
+### Conflict target (schematic)
+
+```text
+q_evidence ∝ softmax(−G̃(π))          # evidence-only posterior
+q_habit ∝ exp(log π_habit(π))         # belief-weighted habit prior
+KL = KL(q_evidence ‖ q_habit)
+raw_conflict = 1 − exp(−KL)
 ```
 
-where weights `w_i` are from `META_THOUGHTSEED_WEIGHTS[s]` (state-dependent, only 3 thoughtseeds contribute).
+### Thoughtseed ignition gate
 
-### EMA smoothing
+From `thoughtseed_activations` on the L2→L3 blanket, an ignition score combines `aha_moment`, `equanimity`, and distractors (`pain_discomfort`, `pending_tasks`). The gate scales `raw_conflict`.
+
+### OU smoothing
 
 ```python
-# Code: l3_metacognition.py, Layer3Monitor.update_meta_awareness()
-meta_ema = 0.9 · meta_ema + 0.1 · meta_raw
-meta = clamp(meta_ema, 0, 1)
+# Code: l3_metacognition.py — _ou_update_meta()
+# Ornstein–Uhlenbeck-style relaxation of meta_awareness toward the gated conflict target.
 ```
+
+See [`docs/layer3_metacognition.md`](layer3_metacognition.md) for the full call graph (`update_meta_awareness_from_conflict`, `select_policy`).
 
 ---
 
 ## Learning Objective
 
-### Auto-balanced forward weight
+### Variational EM M-step (window loss)
 
-```python
-# Code: training_loop.py, MeditationTrainer.step()
-fe_ema = β · fe_ema + (1-β) · F_t            # β = 0.99
-fpe_ema = β · fpe_ema + (1-β) · S_forward_t
-
-ratio = fe_ema / (fpe_ema + ε)
-ratio_ema = β · ratio_ema + (1-β) · ratio
-w_fwd = clamp(ratio_ema, 0.5, 2.0)
-```
-
-### Recognition loss
+Within each BPTT buffer, the trainer sums VFE, forward prediction error, and **adaptive** recognition loss:
 
 ```
-L_rec = MSE(Encoder(x_current), z_VI_optimized)
+rec_scale = (mean VFE over window) / (mean MSE(encoder(x), z*) over window)   # if rec_sum > 0
+L_window = Σ_t [ VFE_t + S_fwd_t + rec_scale · L_rec_t ]
 ```
 
-### Recognition loss weight
-
-```
-α_rec = 1.0                          # Expert
-α_rec = lr_novice / lr_expert         # Novice (= 0.01 / 0.02 = 0.5)
-```
-
-### Total loss per step
-
-```
-L_total = F + w_fwd · S_forward + α_rec · L_rec
-```
+Gradients: `clip_grad_norm_(agent.parameters(), max_norm=1.0)`.
 
 ### BPTT windowing
 
+`BPTT_STEPS = 25` (`utils/config.py`). Each window runs `steps_to_run` E-steps, one M-step on the buffer, then detaches recurrent state.
+
 ```
-For each window of 50 steps:
-    accumulate: window_loss += L_total
-    after window: window_loss.backward()
-                  clip_grad_norm_(params, max_norm=1.0)
-                  optimizer.step()
-                  detach states (BPTT boundary)
+for each window of BPTT_STEPS steps:
+    E-step: accumulate detached buffer entries
+    M-step: window_loss.backward(); clip_grad; optimizer.step()
+    detach L1/L2 recurrent tensors at boundary
 ```

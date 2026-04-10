@@ -76,12 +76,12 @@ def sample_state_history():
 
 @pytest.fixture
 def blanket_l1l2():
-    return MarkovBlanketL1L2(smoothing=0.0)
+    return MarkovBlanketL1L2()
 
 
 @pytest.fixture
 def blanket_l2l3():
-    return MarkovBlanketL2L3(smoothing=0.0)
+    return MarkovBlanketL2L3()
 
 
 @pytest.fixture
