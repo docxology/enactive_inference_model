@@ -119,6 +119,8 @@ Plots are written to `figures/`.
 
 ## Repository Layout
 
+See the [documentation index](docs/README.md) for the project guides.
+
 ```text
 .
 +-- run_enactive_inference.py      # Main entry point (run | plot)
