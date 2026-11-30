@@ -143,8 +143,24 @@ Plots are written to `figures/`.
 +-- data/                          # Saved run outputs
 +-- figures/                       # Generated and manuscript figure assets
 +-- tests/
-    +-- test_invariants.py         # Core invariants and numerical checks
+|   +-- test_invariants.py         # Core invariants and numerical checks
++-- docs/                          # Topical documentation (index: docs/README.md)
+|   +-- manuscript/                # Companion to the subject paper (fork documentation)
++-- output/                        # Committed earlier-layout snapshot (see output/README.md)
++-- CITATION.cff                   # Citation metadata (arXiv preprint)
 ```
+
+---
+
+## About this fork / license
+
+This is the docxology fork of
+[`prakash-kavi/enactive_inference_model`](https://github.com/prakash-kavi/enactive_inference_model).
+Upstream history and code are kept intact; the fork adds documentation only
+([`docs/manuscript/`](docs/manuscript/README.md), `CITATION.cff`, and index
+updates). The upstream repository has no license file (the GitHub API reports no
+license), and none was added here; all rights remain with the upstream authors
+unless they state otherwise.
 
 ---
 

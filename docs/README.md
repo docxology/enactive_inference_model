@@ -34,6 +34,12 @@ This directory contains modular, targeted documentation for the Enactive Inferen
 | [figures.md](figures.md) | Generated figure filenames and source modules (`fig3a`–`fig5`, FigS1) |
 | [visualization_api.md](visualization_api.md) | Plotting functions, style system, customization |
 
+## Manuscript Companion
+
+| Document | Description |
+|----------|-------------|
+| [manuscript/README.md](manuscript/README.md) | Companion documentation for the fork (not the paper): paper concepts mapped to code, reproduction recipe, figure map, references |
+
 ## Development
 
 | Document | Description |
