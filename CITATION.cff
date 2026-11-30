@@ -1,0 +1,33 @@
+cff-version: 1.2.0
+message: "If you use this software or its subject paper, please cite the preferred-citation below."
+title: "Enactive Inference Model (docxology fork)"
+type: software
+authors:
+  - family-names: Kavi
+    given-names: Prakash Chandra
+  - family-names: Friedman
+    given-names: Daniel Ari
+  - family-names: Patow
+    given-names: Gustavo
+repository-code: "https://github.com/docxology/enactive_inference_model"
+url: "https://github.com/prakash-kavi/enactive_inference_model"
+keywords:
+  - active inference
+  - thoughtseeds
+  - meditation
+  - computational phenomenology
+preferred-citation:
+  type: article
+  title: "Recognizing Mind Wandering: A Computational Phenomenology of Focused-Attention Meditation"
+  authors:
+    - family-names: Kavi
+      given-names: Prakash Chandra
+    - family-names: Friedman
+      given-names: Daniel Ari
+    - family-names: Patow
+      given-names: Gustavo
+  year: 2026
+  date-released: "2026-07-16"
+  journal: "arXiv preprint"
+  notes: "arXiv:2607.14833 (q-bio.NC); v2 updated 2026-11-11. No DOI listed."
+  url: "https://arxiv.org/abs/2607.14833"

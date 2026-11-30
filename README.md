@@ -132,9 +132,11 @@ Plots are written to `figures/`.
 +-- utils/
 |   +-- config.py                  # Core constants and phenotype tables
 |   +-- math_utils.py              # Shared tensor/math helpers
-|   +-- extract_stats.py           # CLI stats summary from saved JSON
+|   +-- extract_stats.py           # CLI stats summary from saved JSON (python -m utils.extract_stats)
 +-- viz/
-|   +-- analysis_utils.py          # Tail-window statistics and aggregation
+|   +-- analysis_utils.py          # Tail-window statistics and aggregation; Fig. 3B/3C plots
+|   +-- analysis.py                # Thin re-export of compute_metrics / print_summary
+|   +-- animations.py              # Optional attractor-trajectory animations (not run by the CLI)
 |   +-- convergence.py             # Fig. S1
 |   +-- radar_plot.py              # Fig. 3A
 |   +-- hierarchy.py               # Fig. 4
@@ -143,8 +145,26 @@ Plots are written to `figures/`.
 +-- data/                          # Saved run outputs
 +-- figures/                       # Generated and manuscript figure assets
 +-- tests/
-    +-- test_invariants.py         # Core invariants and numerical checks
+|   +-- test_invariants.py         # Core invariants and numerical checks
+|   +-- test_*.py                  # Per-module tests (16 test modules; see tests/README.md)
+|   +-- conftest.py, results_schema.py  # Fixtures and saved-results schema
++-- docs/                          # Topical documentation (index: docs/README.md)
+|   +-- manuscript/                # Companion to the subject paper (fork documentation)
++-- output/                        # Committed earlier-layout snapshot (see output/README.md)
++-- CITATION.cff                   # Citation metadata (arXiv preprint)
 ```
+
+---
+
+## About this fork / license
+
+This is the docxology fork of
+[`prakash-kavi/enactive_inference_model`](https://github.com/prakash-kavi/enactive_inference_model).
+Upstream history and code are kept intact; the fork adds documentation only
+([`docs/manuscript/`](docs/manuscript/README.md), `CITATION.cff`, and index
+updates). The upstream repository has no license file (the GitHub API reports no
+license), and none was added here; all rights remain with the upstream authors
+unless they state otherwise.
 
 ---
 
@@ -183,6 +203,8 @@ If you use this model in your research:
   year = {2026}
 }
 ```
+
+> **Note (docxology fork):** the BibTeX entry above is upstream's own and is left as written. The title and journal could not be verified (not found by an arXiv title search or a Crossref query on 2026-11-30; no volume or DOI is given). The arXiv preprint of the subject paper, *Recognizing Mind Wandering: A Computational Phenomenology of Focused-Attention Meditation* ([arXiv:2607.14833](https://arxiv.org/abs/2607.14833)), is recorded in [`CITATION.cff`](CITATION.cff). See [`docs/manuscript/references.md`](docs/manuscript/references.md).
 
 This repository builds on earlier Thoughtseeds-related codebases, including:
 
