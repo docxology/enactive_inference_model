@@ -146,7 +146,7 @@ Plots are written to `figures/`.
 +-- figures/                       # Generated and manuscript figure assets
 +-- tests/
 |   +-- test_invariants.py         # Core invariants and numerical checks
-|   +-- test_*.py                  # Per-module tests (17 modules; see tests/README.md)
+|   +-- test_*.py                  # Per-module tests (16 test modules; see tests/README.md)
 |   +-- conftest.py, results_schema.py  # Fixtures and saved-results schema
 +-- docs/                          # Topical documentation (index: docs/README.md)
 |   +-- manuscript/                # Companion to the subject paper (fork documentation)
