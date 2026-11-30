@@ -132,9 +132,11 @@ Plots are written to `figures/`.
 +-- utils/
 |   +-- config.py                  # Core constants and phenotype tables
 |   +-- math_utils.py              # Shared tensor/math helpers
-|   +-- extract_stats.py           # CLI stats summary from saved JSON
+|   +-- extract_stats.py           # CLI stats summary from saved JSON (python -m utils.extract_stats)
 +-- viz/
-|   +-- analysis_utils.py          # Tail-window statistics and aggregation
+|   +-- analysis_utils.py          # Tail-window statistics and aggregation; Fig. 3B/3C plots
+|   +-- analysis.py                # Thin re-export of compute_metrics / print_summary
+|   +-- animations.py              # Optional attractor-trajectory animations (not run by the CLI)
 |   +-- convergence.py             # Fig. S1
 |   +-- radar_plot.py              # Fig. 3A
 |   +-- hierarchy.py               # Fig. 4
@@ -144,6 +146,8 @@ Plots are written to `figures/`.
 +-- figures/                       # Generated and manuscript figure assets
 +-- tests/
 |   +-- test_invariants.py         # Core invariants and numerical checks
+|   +-- test_*.py                  # Per-module tests (17 modules; see tests/README.md)
+|   +-- conftest.py, results_schema.py  # Fixtures and saved-results schema
 +-- docs/                          # Topical documentation (index: docs/README.md)
 |   +-- manuscript/                # Companion to the subject paper (fork documentation)
 +-- output/                        # Committed earlier-layout snapshot (see output/README.md)
