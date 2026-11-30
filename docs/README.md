@@ -48,3 +48,4 @@ This directory contains modular, targeted documentation for the Enactive Inferen
 | [api_reference.md](api_reference.md) | Public API: classes, functions, parameters |
 | [extending.md](extending.md) | How to add states, networks, thoughtseeds, loss terms |
 | [data_format.md](data_format.md) | JSON output schema and field descriptions |
+| [Testing guide](../tests/README.md) | Test suite layout |
