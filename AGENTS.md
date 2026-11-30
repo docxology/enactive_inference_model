@@ -185,3 +185,11 @@ Use `set_plot_style()` and `save_figure()` from `plotting_utils.py` for publicat
 | `uv run python run_enactive_inference.py plot` | Figures from saved JSON (`data/`; full run first) |
 | `from model.training_loop import train_meditation, train_meditation_model` | Programmatic training |
 | `from viz.analysis import compute_metrics` | Summary dict + `print_summary` |
+
+---
+
+## Manuscript Companion and Citation
+
+- `docs/manuscript/` is the source-grounded companion to the subject paper (fork documentation, not the paper); rules are in [`docs/manuscript/AGENTS.md`](docs/manuscript/AGENTS.md).
+- `CITATION.cff` carries verified arXiv metadata only. Do not invent DOIs or identifiers.
+- The repository has no LICENSE file upstream; do not add or alter one without the upstream authors.

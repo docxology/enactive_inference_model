@@ -17,6 +17,21 @@
 
 ---
 
+## `figures/` versus `output/figures/`
+
+The current CLI writes figures to `figures/` only (`PLOT_DIR` in
+`run_enactive_inference.py`, line 63) and JSON to `data/`. The `output/` tree is a
+committed earlier-layout snapshot that no current script writes to. Its
+`output/figures/` holds `fig2a.pdf`, `fig2b.pdf`, `fig2c.pdf`, `fig3a.pdf`,
+`fig3b.pdf`, `fig4.pdf` and the two FigS1 PDFs, so the numbering differs from the table above (for
+example `fig4.pdf` there versus `fig4a.pdf`/`fig4b.pdf` and `fig5.pdf` in `figures/`).
+Its JSON in `output/data/` has `timesteps` = 30000, against 12000 in `data/`.
+Neither folder was changed. Checked against `run_enactive_inference.py:62-63`
+and the committed file listings; details in
+[manuscript/figure_map.md](manuscript/figure_map.md).
+
+---
+
 ## FigS1: Convergence
 
 **Function**: `plot_convergence(results, save_path, ...)`
