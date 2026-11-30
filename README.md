@@ -184,6 +184,8 @@ If you use this model in your research:
 }
 ```
 
+> **Note (docxology fork):** the BibTeX entry above is upstream's own and is left as written. The title and journal could not be verified (not found by an arXiv title search or a Crossref query on 2026-11-30; no volume or DOI is given). The arXiv preprint of the subject paper, *Recognizing Mind Wandering: A Computational Phenomenology of Focused-Attention Meditation* ([arXiv:2607.14833](https://arxiv.org/abs/2607.14833)), is recorded in [`CITATION.cff`](CITATION.cff). See [`docs/manuscript/references.md`](docs/manuscript/references.md).
+
 This repository builds on earlier Thoughtseeds-related codebases, including:
 
 - https://github.com/prakash-kavi/thoughtseeds_vipassana
