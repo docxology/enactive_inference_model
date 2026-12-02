@@ -2,7 +2,8 @@
 
 Source of truth for generation: `run_enactive_inference.py:140-215`
 (`generate_plots`). The script writes figures to `figures/` (`PLOT_DIR`,
-line 63) and JSON to `data/` (`OUTPUT_DIR`, line 62).
+`run_enactive_inference.py:63`) and JSON to `data/` (`OUTPUT_DIR`,
+`run_enactive_inference.py:62`).
 
 | Output file | Generating function | Module |
 |-------------|--------------------|--------|
@@ -35,5 +36,5 @@ revisions.
   JSON in `data/` has `timesteps` = 12000. They are different runs; neither
   was deleted.
 
-For the 12,000-step protocol described by the current code and README, use
-`data/` and `figures/`.
+For the current protocol described by the code and README, use `data/` and
+`figures/`.

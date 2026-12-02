@@ -25,7 +25,7 @@ untouched; a clarifying note was added beside it.
 The same repository README lists earlier codebases (`thoughtseeds_vipassana`,
 `viapssana_ts2`, `aif_iwai2025_thoughtseeds` under the upstream author's
 GitHub account). An earlier related paper by Kavi, Zamora-Lopez, and Friedman is
-arXiv:2408.15982, *From Neuronal Packets to Thoughtseeds: A Hierarchical Model
+`arXiv:2408.15982`, *From Neuronal Packets to Thoughtseeds: A Hierarchical Model
 of Embodied Cognition in the Global Workspace*.
 
 ## Repository provenance

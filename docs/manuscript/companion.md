@@ -33,7 +33,7 @@ are quoted from the file named in each row.
 
 | Layer | Role in the code | Source |
 |-------|------------------|--------|
-| 1: generative process | Multivariate Ornstein-Uhlenbeck network dynamics with state-dependent coupling; 2 substeps | `model/l1_generative_process.py:23` (`Layer1Process`), `:27` (`N_SUBSTEPS`), `:165` (`update`) |
+| 1: generative process | Multivariate Ornstein-Uhlenbeck network dynamics with state-dependent coupling; 2 substeps | `model/l1_generative_process.py:23` (`Layer1Process`), `:28` (`N_SUBSTEPS`), `:165` (`update`) |
 | 2: recognition | Encoder/decoder over thoughtseeds, forward model, variational free energy, expected free energy policy evaluation | `model/l2_recognition.py:41` (`ThoughtseedModel`), `:99` (`Layer2Agent`), `:197` (`compute_vfe`), `:341` (`_evaluate_efe`), `:398` (`evaluate_policies`) |
 | 3: metacognition | Policy-versus-habit conflict via KL divergence, gated by thoughtseed ignition; policy selection | `model/l3_metacognition.py:22` (`Layer3Monitor`), `:91` (`select_policy`), `:140` (`update_meta_awareness_from_conflict`), ignition gate at `:159`, KL at `:175` |
 | Markov blankets | L1-L2 and L2-L3 interfaces (sensory and active states) | `model/markov_blankets.py:13`, `:59` (`MarkovBlanketL1L2`), `:77` (`MarkovBlanketL2L3`) |
@@ -45,10 +45,10 @@ The README states the same summary at a higher level (`README.md`, Architecture)
 
 ## Equations
 
-The repository's own mathematical reference is [`../equations.md`](../equations.md);
-layer details are in [`../layer1_generative_process.md`](../layer1_generative_process.md),
-[`../layer2_recognition.md`](../layer2_recognition.md), and
-[`../layer3_metacognition.md`](../layer3_metacognition.md). This companion does not
+The repository's own mathematical reference is [`../equations.md`](https://github.com/docxology/enactive_inference_model/blob/a7258556dfe152941600cabb34bd37a858086b17/docs/equations.md);
+layer details are in [`../layer1_generative_process.md`](https://github.com/docxology/enactive_inference_model/blob/a7258556dfe152941600cabb34bd37a858086b17/docs/layer1_generative_process.md),
+[`../layer2_recognition.md`](https://github.com/docxology/enactive_inference_model/blob/a7258556dfe152941600cabb34bd37a858086b17/docs/layer2_recognition.md), and
+[`../layer3_metacognition.md`](https://github.com/docxology/enactive_inference_model/blob/a7258556dfe152941600cabb34bd37a858086b17/docs/layer3_metacognition.md). This companion does not
 restate equations; see those files.
 
 ## Saved results
@@ -59,8 +59,8 @@ Fields (checked against the committed files): `experience_level`, `seed`,
 `timesteps`, `free_energy_history`, `loss_history`, `meta_awareness_history`,
 `state_history`, `transitions`, `network_activations_history`,
 `thoughtseed_activations_history`, `thoughtseed_prior_activations_history`.
-Schema narrative: [`../data_format.md`](../data_format.md).
+Schema narrative: [`../data_format.md`](https://github.com/docxology/enactive_inference_model/blob/a7258556dfe152941600cabb34bd37a858086b17/docs/data_format.md).
 
 Event counts in the `transitions` field of the committed files: 210 (expert)
 and 183 (novice) in `data/`. The legacy snapshot under `output/data/` is a
-different, longer run; see [figure_map.md](figure_map.md).
+different, longer run; see [figure_map.md](https://github.com/docxology/enactive_inference_model/blob/a7258556dfe152941600cabb34bd37a858086b17/docs/manuscript/figure_map.md).
