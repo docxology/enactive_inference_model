@@ -1,0 +1,192 @@
+schema: enactive-companion-retained-claim-ledger-v1
+source_revision: 68bb2f6edc4b41f0b00bf6b50beba2fa50f0c693
+scope: Existing companion settings and retained trajectories.
+source_files:
+  utils/config.py:
+    git_blob: 93a8ed83637a2427607ed16bf9f13fe85ababc08
+    sha256: c1a00e23a5806616dc09697ba78b67eaa0d8c8da9b1bf7c05f844c43301754d6
+    bytes: 5548
+  run_enactive_inference.py:
+    git_blob: bf547247939291363d3c7c59520b659d363893e1
+    sha256: 37973a4e71a93440be4e9c02eee10e4b75cc3b06d524b081910481e829b6949e
+    bytes: 9363
+  model/l1_generative_process.py:
+    git_blob: 31aed9d05b012d9ccc8a09ca18106ac23d20b737
+    sha256: 7ff8c18e73315266f107bd399f27068bbcd632eb63f850f94fd5c67a8691328a
+    bytes: 8846
+  data/training_results_expert_seed42.json:
+    git_blob: a32773e39301d606b4465790dec8a798a2966073
+    sha256: 25dcf45ecd55d039310d5e682f8abb8cf75b7fe2b805a4dbf8608574656736b1
+    bytes: 6398124
+  data/training_results_novice_seed42.json:
+    git_blob: 62af017e3796a4b090107dd43ce9c50c03b72822
+    sha256: 1c849c040618863d0c1d10621e6436c99d8d07c3165a015b511a252ac0a83d20
+    bytes: 6391405
+  output/data/training_results_expert_seed42.json:
+    git_blob: 122accc58dbd9879b4f73b8e74167284da517d0b
+    sha256: 8ecd0a6dacabed19ff09cef65976a286e5d6d87dc1a1c96d14b3971f1f970431
+    bytes: 12881945
+  output/data/training_results_novice_seed42.json:
+    git_blob: 9f18723be40de9fe551b5bec85f6f16622aa6f4f
+    sha256: 8249f32ae6df84bd888e34178cb85cee8d670ec387a4b652906af4d2ece3ac58
+    bytes: 12909015
+claims:
+- claim_id: training-steps
+  kind: number
+  value: '8000'
+  freshness: active
+  source_tier: claim_ledger
+  artifact_path: utils/config.py
+  source: utils/config.py TRAIN_STEPS
+  evidence:
+    selector: TRAIN_STEPS
+    line: 125
+    derivation: python_literal
+- claim_id: evaluation-steps
+  kind: number
+  value: '2000'
+  freshness: active
+  source_tier: claim_ledger
+  artifact_path: utils/config.py
+  source: utils/config.py EVAL_STEPS
+  evidence:
+    selector: EVAL_STEPS
+    line: 126
+    derivation: python_literal
+- claim_id: plot-steps
+  kind: number
+  value: '2000'
+  freshness: active
+  source_tier: claim_ledger
+  artifact_path: utils/config.py
+  source: utils/config.py PLOT_STEPS
+  evidence:
+    selector: PLOT_STEPS
+    line: 127
+    derivation: python_literal
+- claim_id: integration-step
+  kind: number
+  value: '0.2'
+  freshness: active
+  source_tier: claim_ledger
+  artifact_path: utils/config.py
+  source: utils/config.py DEFAULT_DT
+  evidence:
+    selector: DEFAULT_DT
+    line: 122
+    derivation: python_literal
+- claim_id: backpropagation-window
+  kind: number
+  value: '25'
+  freshness: active
+  source_tier: claim_ledger
+  artifact_path: utils/config.py
+  source: utils/config.py BPTT_STEPS
+  evidence:
+    selector: BPTT_STEPS
+    line: 123
+    derivation: python_literal
+- claim_id: novice-learning-rate
+  kind: number
+  value: '0.01'
+  freshness: active
+  source_tier: claim_ledger
+  artifact_path: utils/config.py
+  source: utils/config.py LEARNING_RATES.novice
+  evidence:
+    selector: LEARNING_RATES.novice
+    line: 150
+    derivation: python_literal
+- claim_id: expert-learning-rate
+  kind: number
+  value: '0.02'
+  freshness: active
+  source_tier: claim_ledger
+  artifact_path: utils/config.py
+  source: utils/config.py LEARNING_RATES.expert
+  evidence:
+    selector: LEARNING_RATES.expert
+    line: 150
+    derivation: python_literal
+- claim_id: configured-seed
+  kind: number
+  value: '42'
+  freshness: active
+  source_tier: claim_ledger
+  artifact_path: run_enactive_inference.py
+  source: run_enactive_inference.py SEED
+  evidence:
+    selector: SEED
+    line: 57
+    derivation: python_literal
+- claim_id: integration-substeps
+  kind: number
+  value: '2'
+  freshness: active
+  source_tier: claim_ledger
+  artifact_path: model/l1_generative_process.py
+  source: model/l1_generative_process.py N_SUBSTEPS
+  evidence:
+    selector: N_SUBSTEPS
+    line: 28
+    derivation: python_literal
+- claim_id: expert-recorded-transitions
+  kind: number
+  value: '210'
+  freshness: active
+  source_tier: claim_ledger
+  artifact_path: data/training_results_expert_seed42.json
+  source: data/training_results_expert_seed42.json /transitions
+  evidence:
+    selector: /transitions
+    derivation: array_length
+- claim_id: novice-recorded-transitions
+  kind: number
+  value: '183'
+  freshness: active
+  source_tier: claim_ledger
+  artifact_path: data/training_results_novice_seed42.json
+  source: data/training_results_novice_seed42.json /transitions
+  evidence:
+    selector: /transitions
+    derivation: array_length
+- claim_id: current-expert-steps
+  kind: number
+  value: '12000'
+  freshness: active
+  source_tier: claim_ledger
+  artifact_path: data/training_results_expert_seed42.json
+  source: data/training_results_expert_seed42.json /timesteps
+  evidence:
+    selector: /timesteps
+    derivation: recorded
+- claim_id: current-novice-steps
+  kind: number
+  value: '12000'
+  freshness: active
+  source_tier: claim_ledger
+  artifact_path: data/training_results_novice_seed42.json
+  source: data/training_results_novice_seed42.json /timesteps
+  evidence:
+    selector: /timesteps
+    derivation: recorded
+- claim_id: retained-earlier-expert-steps
+  kind: number
+  value: '30000'
+  freshness: active
+  source_tier: claim_ledger
+  artifact_path: output/data/training_results_expert_seed42.json
+  source: output/data/training_results_expert_seed42.json /timesteps
+  evidence:
+    selector: /timesteps
+    derivation: recorded
+- claim_id: retained-earlier-novice-steps
+  kind: number
+  value: '30000'
+  freshness: active
+  source_tier: claim_ledger
+  artifact_path: output/data/training_results_novice_seed42.json
+  source: output/data/training_results_novice_seed42.json /timesteps
+  evidence:
+    selector: /timesteps
+    derivation: recorded

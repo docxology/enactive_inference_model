@@ -19,7 +19,7 @@ Dependencies are declared in `pyproject.toml` and locked in `uv.lock`.
   `figures/`. Work in a branch or copy if you want to keep the committed
   versions.
 - Reproducibility rests on seed 42 (`run_enactive_inference.py:57`) and the
-  seeding sites listed in [companion.md](companion.md). Exact bitwise equality
+  seeding sites listed in [companion.md](https://github.com/docxology/enactive_inference_model/blob/a7258556dfe152941600cabb34bd37a858086b17/docs/manuscript/companion.md). Exact bitwise equality
   across platforms and torch versions is not claimed by the repository.
 - Under a vault or shared-disk policy, keep the virtual environment and the uv
   cache on the same volume as the checkout (set `UV_CACHE_DIR`,
