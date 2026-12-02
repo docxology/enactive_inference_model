@@ -1,0 +1,23 @@
+paper:
+  title: Manuscript Companion for the Enactive Inference Model
+  subtitle: Source documentation for the Docxology fork
+authors:
+- name: Docxology fork contributors
+publication:
+  repository_url: https://github.com/docxology/enactive_inference_model
+  release_status: unreleased
+metadata:
+  language: en
+keywords:
+- active inference
+- thoughtseeds
+- meditation
+- computational phenomenology
+manuscript_dir: docs/manuscript
+render:
+  formats:
+    pdf: true
+    html: true
+    slides: false
+    docx: false
+    epub: false
