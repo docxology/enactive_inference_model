@@ -20,6 +20,13 @@ class TestCliSmoke:
         p = orchestrator.build_parser()
         assert p.parse_args(["plot"]).command == "plot"
 
+    def test_plot_requires_saved_results(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(orchestrator, "OUTPUT_DIR", tmp_path)
+        monkeypatch.setattr(sys, "argv", ["prog", "plot"])
+        with pytest.raises(SystemExit) as error:
+            orchestrator.main()
+        assert error.value.code == 1
+
     def test_help_exits_zero(self, capsys):
         with patch.object(sys, "argv", ["prog", "-h"]):
             with pytest.raises(SystemExit) as exc:
