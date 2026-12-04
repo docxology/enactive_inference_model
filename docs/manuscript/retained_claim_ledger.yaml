@@ -1,5 +1,5 @@
 schema: enactive-companion-retained-claim-ledger-v1
-source_revision: 68bb2f6edc4b41f0b00bf6b50beba2fa50f0c693
+source_revision: c9a264ea19d00b741986810cbccbe7699b4dee92
 scope: Existing companion settings and retained trajectories.
 source_files:
   utils/config.py:
@@ -7,9 +7,9 @@ source_files:
     sha256: c1a00e23a5806616dc09697ba78b67eaa0d8c8da9b1bf7c05f844c43301754d6
     bytes: 5548
   run_enactive_inference.py:
-    git_blob: bf547247939291363d3c7c59520b659d363893e1
-    sha256: 37973a4e71a93440be4e9c02eee10e4b75cc3b06d524b081910481e829b6949e
-    bytes: 9363
+    git_blob: a93288d52fe74766a5ad706a0a247a8f9495e9d9
+    sha256: b58f464faa75983714f950824d54411aa07f573c234ee389098647dc9d94f55f
+    bytes: 9376
   model/l1_generative_process.py:
     git_blob: 31aed9d05b012d9ccc8a09ca18106ac23d20b737
     sha256: 7ff8c18e73315266f107bd399f27068bbcd632eb63f850f94fd5c67a8691328a

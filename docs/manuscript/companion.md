@@ -53,7 +53,10 @@ restate equations; see those files.
 
 ## Saved results
 
-Each phenotype is stored as one JSON file under `data/`
+The `expert` and `novice` labels refer to simulated phenotypes configured in
+`model/phenotype.py`. The runner saves each trajectory from
+`run_training_and_simulation` (`run_enactive_inference.py:97`) as one JSON file
+under `data/`
 (`training_results_expert_seed42.json`, `training_results_novice_seed42.json`).
 Fields (checked against the committed files): `experience_level`, `seed`,
 `timesteps`, `free_energy_history`, `loss_history`, `meta_awareness_history`,

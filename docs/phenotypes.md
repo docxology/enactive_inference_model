@@ -1,6 +1,7 @@
 # Expert vs Novice Phenotypes
 
-> How expert and novice meditators differ in dynamics, learning, and behavior.
+> How the simulated expert and novice phenotypes differ in their configured
+> dynamics and learning.
 
 Phenotype-specific behavior is encapsulated in [`model/phenotype.py`](../model/phenotype.py) (`PhenotypeConfig`: `level`, `learning_rate`, `theta_boost`, `theta_scale`, `label`). Tables below reference [`utils/config.py`](../utils/config.py).
 
@@ -37,7 +38,7 @@ When minimum dwell has elapsed, the next state is sampled from `STATE_TRANSITION
 
 ## Network profiles
 
-Expert profiles show stronger DAN/FPN in `breath_focus` and lower DMN in `mind_wandering` versus novice (full tables in [`docs/configuration.md`](configuration.md)).
+The configured expert profiles use stronger DAN/FPN in `breath_focus` and lower DMN in `mind_wandering` versus novice (full tables in [`docs/configuration.md`](configuration.md)).
 
 ---
 
