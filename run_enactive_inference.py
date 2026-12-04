@@ -274,7 +274,7 @@ def main():
     elif args.command == "plot":
         expert_results, novice_results = _load_results()
         if expert_results is None:
-            return
+            raise SystemExit(1)
         generate_plots(expert_results, novice_results)
 
 
