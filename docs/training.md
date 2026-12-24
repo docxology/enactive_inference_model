@@ -31,16 +31,16 @@ Creates `Layer1Process`, `Layer2Agent`, `Layer3Monitor`, `MarkovBlanketL1L2`, `M
 ```python
 def train(
     self,
-    timesteps: int = 10000,
+    timesteps: int = TOTAL_STEPS,      # 12000
     enable_learning: bool = True,
-    train_steps: Optional[int] = None,
+    train_steps: Optional[int] = TRAIN_STEPS,  # 8000
     reseed_rng: bool = False,
     run_seed: Optional[int] = None,
     preserve_habit_prior: bool = False,
 ) -> Dict
 ```
 
-When `train_steps` is set (e.g. `TRAIN_STEPS`), optimization runs only for `t < train_steps`; later steps are forward-only (eval + plot phases).
+Defaults match the canonical protocol in [`utils/config.py`](../utils/config.py): 12,000 total steps with learning only for the first 8,000 (`TRAIN_STEPS`), followed by frozen eval + plot phases. When `train_steps` is set, optimization runs only for windows wholly inside `t < train_steps`; later steps are forward-only. Pass `train_steps=None` to learn across the entire run.
 
 ---
 

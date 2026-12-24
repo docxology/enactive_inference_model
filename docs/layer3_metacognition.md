@@ -77,4 +77,4 @@ q(π) ∝ exp(log π_prior − γ_t · G̃(π)),   γ_t = clip(m_t)
 3. `action_from_policy` on L2
 4. Blend `mu_x` for L1 using meta-awareness between state attractor and policy `mu_x`
 
-Precision for VFE/VI comes from forward surprisal on the L2→L3 blanket (`precision_sensory`), not from `fuse_precision_logit` in the lean build.
+Precision for VFE/VI comes from forward surprisal on the L2→L3 blanket (`precision_sensory`), not from meta-awareness.

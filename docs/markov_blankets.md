@@ -54,4 +54,4 @@
 
 ## Precision note
 
-Forward prediction error sets the baseline precision signal in [`model/training_loop.py`](../model/training_loop.py). Meta-awareness from Layer 3 influences **policy selection** (`select_policy`) rather than a separate `fuse_precision_logit` path in the lean build.
+Forward prediction error sets the baseline precision signal in [`model/training_loop.py`](../model/training_loop.py). Meta-awareness from Layer 3 influences **policy selection** (`select_policy`) rather than sensory precision.

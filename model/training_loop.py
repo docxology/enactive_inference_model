@@ -22,7 +22,7 @@ from pathlib import Path
 from utils.config import (
     STATES, NETWORKS, THOUGHTSEEDS, CLIP_MIN, CLIP_MAX, EPS,
     THOUGHTSEED_STATE_PRIORS, NETWORK_PROFILES,
-    DEFAULT_DT, PRECISION_TAU, BPTT_STEPS,
+    DEFAULT_DT, PRECISION_TAU, BPTT_STEPS, TRAIN_STEPS, TOTAL_STEPS,
 )
 from .l1_generative_process import Layer1Process
 from .l2_recognition import Layer2Agent
@@ -375,9 +375,9 @@ class MeditationTrainer:
 
     def train(
         self,
-        timesteps: int = 10000,
+        timesteps: int = TOTAL_STEPS,
         enable_learning: bool = True,
-        train_steps: Optional[int] = None,
+        train_steps: Optional[int] = TRAIN_STEPS,
         reseed_rng: bool = False,
         run_seed: Optional[int] = None,
         preserve_habit_prior: bool = False,
@@ -525,8 +525,8 @@ class MeditationTrainer:
 
 def train_meditation_model(
     phenotype: PhenotypeConfig = None,
-    timesteps: int = 10000,
-    train_steps: Optional[int] = None,
+    timesteps: int = TOTAL_STEPS,
+    train_steps: Optional[int] = TRAIN_STEPS,
     seed: int = 42,
     reseed_rng: bool = False,
     run_seed: Optional[int] = None,
@@ -553,8 +553,8 @@ def train_meditation_model(
 
 def train_meditation(
     experience_level: str = "expert",
-    timesteps: int = 10000,
-    train_steps: Optional[int] = None,
+    timesteps: int = TOTAL_STEPS,
+    train_steps: Optional[int] = TRAIN_STEPS,
     seed: int = 42,
     reseed_rng: bool = False,
     run_seed: Optional[int] = None,

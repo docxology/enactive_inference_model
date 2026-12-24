@@ -86,3 +86,26 @@ class TestSelectPolicy:
         )
         assert isinstance(q, np.ndarray)
         assert abs(q.sum() - 1.0) < 1e-5
+
+
+class TestStateExtension:
+    def test_policy_vectors_follow_extended_states(self, monkeypatch):
+        import model.l3_metacognition as l3_module
+
+        extended = list(STATES) + ["body_scan"]
+        monkeypatch.setattr(l3_module, "STATES", extended)
+
+        monitor = Layer3Monitor(blanket_l2l3=MarkovBlanketL2L3())
+        belief = {state: 1.0 / len(extended) for state in extended}
+
+        monitor.update_policy_state(belief, [0.2] * len(extended))
+        q = monitor.select_policy(
+            g_vals=[1.0, 2.0, 0.5, 1.5, 0.75],
+            priors=[0.2] * len(extended),
+            state_belief=belief,
+            meta_precision=0.5,
+        )
+
+        assert q.shape == (len(extended),)
+        assert abs(q.sum() - 1.0) < 1e-6
+

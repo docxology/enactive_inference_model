@@ -2,9 +2,9 @@
 
 Run the model commands from the root of a disposable checkout to preserve the
 committed records and PDFs. The
-[repository test workflow](https://github.com/docxology/enactive_inference_model/blob/f33b2917a73ae4a6af174021867e5b05901f8727/.github/workflows/tests.yml)
+[repository test workflow](../../.github/workflows/tests.yml)
 selects CPython 3.12 for the locked dependencies. The
-[companion build guide](https://github.com/docxology/enactive_inference_model/blob/f33b2917a73ae4a6af174021867e5b05901f8727/docs/manuscript/README.md)
+[companion build guide](README.md)
 uses a separate Python 3.14 environment in the Template checkout.
 
 ```bash

@@ -66,59 +66,64 @@ Use `infer_z_from_x()` when only the encoder output is needed (reads `blanket_l1
 
 ## Variational Inference: `update_posterior_z()`
 
-Two-step fixed-point iteration:
+Two-step fixed-point iteration using the state-conditioned prior:
 
 ### Initialization
 
 ```
-z_init = 0.5 · z_prev + 0.5 · z_rec              # Blend previous + recognition
-z_init = π_w · z_init + (1 - π_w) · μ_z(s)        # Precision-weighted prior blend
+z_init = π_w · z_recognition + (1 - π_w) · z_prior
 ```
 
-where `π_w = precision_sensory` from the L2↔L3 blanket.
+where `z_recognition = clamp(encode(x))`, `z_prior` is a single OU step from the previous thoughtseeds toward `μ_z(s)`, and `π_w = precision_sensory` from the L2↔L3 blanket.
 
 ### VI loss (per step)
 
 ```
-L = NLL(decode(z), x) + KL(z ‖ μ_z(s)) + π_w · MSE(z, z_rec) + (1 - π_w) · MSE(z, z_prev)
+L = π_w · MSE(decode(z), x) + MSE(z, μ_z(s))
 ```
+
+The state-conditioned prior is clamped to `[CLIP_MIN, CLIP_MAX]`.
 
 ### Gradient step
 
 ```
-z ← clamp(z - 0.2 · clip(∇L, -5, 5), CLIP_MIN, CLIP_MAX)
+z ← clamp(z - VI_LR · clip(∇_z L, -GRAD_CLIP, GRAD_CLIP), CLIP_MIN, CLIP_MAX)
 ```
 
-VI runs 2 steps. Result is detached from computation graph (not part of BPTT).
+`VI_STEPS = 2`, `VI_LR = 0.2`, `GRAD_CLIP = 5.0`. The result is detached from the computation graph (not part of BPTT).
 
 ## VFE Computation: `compute_vfe()`
 
 ```
-F = NLL_Bernoulli(decode(z), x) + KL_Bernoulli(z ‖ μ_z(s))
+F = π_w · MSE(decode(z), x) + MSE(z, μ_z(s))
 ```
 
-Returns scalar free energy for the current timestep.
+Returns a scalar free energy for the current timestep (`recon_error` and `prior_error`, both MSE).
 
-## Policy Inference: `infer_pi()`
+## Policy Inference: `evaluate_policies()` / `select_policy()`
+
+`evaluate_policies(current_state, state_belief)` returns candidate states, dwell priors, EFE costs `g_vals`, and candidate prior vectors. Policy selection itself happens in Layer 3 (`select_policy`), so meta-awareness enters as the policy precision.
 
 ### Candidate generation
 
 ```
-candidates = [current_state] + [other_state_1, ..., other_state_3]
+candidates = [current_state] + [other states in STATES order]
 ```
+
+`get_policy_candidate_order()` and `get_exit_transition_probs()` provide the ordering and exit probabilities.
 
 ### Step 1: Dwell hazard
 
 ```
 dwell_progress = blanket_l1l2.sensory_states.get('dwell_progress', 0)
-hazard = clamp(dwell_progress², 0, 1)
+hazard = clip_probability(dwell_progress ** 2)
 ```
 
 ### Step 2: Policy prior
 
 ```
-log_prior[stay] = log(max(ε, 1 - hazard))
-log_prior[s'] = log(max(ε, hazard · P(s' | s)))
+prior[stay] = max(EPS, 1 - hazard)
+prior[s']   = max(EPS, hazard * P(s' | current_state))
 ```
 
 ### Step 3: Expected free energy (G)
@@ -126,34 +131,40 @@ log_prior[s'] = log(max(ε, hazard · P(s' | s)))
 For each candidate state `s_c`:
 
 ```
-mu_z_c = μ_z(s_c)                           # Target thoughtseeds
-C_s = decode(mu_z_c)                         # Preferred observation
-x_pred = forward_model(x_current, mu_z_c)    # Predicted observation
-G(s_c) = KL(x_pred ‖ C_s) + H(x_pred)       # Risk + ambiguity
+x_pred = forward_model(x_current, μ_z(s_c))
+x_pref = decode(μ_z(s_c))
+
+G_prag(s_c) = mean((x_pred - x_pref) ** 2)
+I_epi(s_c)  = H(q(s | z_current)) - H(q(s | encode(x_pred)))
 ```
 
-G values are Z-score normalized across candidates.
-
-### Step 4: Policy posterior
+Both term vectors are z-score normalized across candidates (`normalize_scores`):
 
 ```
-q(π) = softmax(log_prior - γ · G)
+G(s_c) = normalize_scores(G_prag) - normalize_scores(I_epi)
 ```
 
-### Step 5: Policy precision
+### Step 4: Policy posterior (Layer 3)
 
 ```
-γ_new = 1 - H(q(π)) / log(N_π)
+log_prior = log(dwell_prior) + (1 - m_t) · log_habit_prior
+γ_t = clip_probability(m_t)
+q(π) ∝ exp(log_prior - γ_t · normalize_scores(G))
 ```
 
-Two-pass: compute q(π) → update γ → recompute q(π).
+`m_t` is meta-awareness from L3 (`update_meta_awareness_from_conflict`).
 
-### Step 6: Action target
+### Step 5: Action target
 
 ```
-μ_action = Σ_π q(π) · μ_z(s_π)                     # Weighted thoughtseed target
-μ_action = (1 - hazard) · μ_current + hazard · μ_action  # Hazard blend
-mu_x = decode_with_state(μ_action)                  # Back to network space
+μ_action = Σ_π q(π) · μ_z(s_π)      # posterior-weighted thoughtseed target
+mu_x = decode(μ_action)              # back to network space
+```
+
+The trainer then blends the state attractor and policy target using meta-awareness before sending `mu_x` to L1:
+
+```
+mu_x_for_l1 = (1 - m_t) · μ_x(s_t) + m_t · mu_x
 ```
 
 ### `action_from_policy` output
@@ -162,7 +173,7 @@ Used by the trainer after `select_policy`:
 
 - `selected_action_mu`, `mu_x`, `policy_state_probs`
 
-The compatibility helper `infer_pi(z, state)` adds `precision_gain` and `policy_confidence` for tests/legacy callers; the main pipeline uses `evaluate_policies` + `action_from_policy`.
+The compatibility helper `infer_pi(z, state)` scores policies with `softmax(-G)` and adds `precision_gain` and `policy_confidence` for tests/legacy callers; the main pipeline uses `evaluate_policies` + `select_policy` + `action_from_policy`.
 
 ## Key methods
 

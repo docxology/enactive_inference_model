@@ -4,6 +4,7 @@ from typing import Any, Dict, List
 from pathlib import Path
 import numpy as np
 import matplotlib.pyplot as plt
+from scipy import stats as scipy_stats
 
 from utils.config import PLOT_STEPS, STATES
 
@@ -342,27 +343,27 @@ def print_summary(results: Dict) -> None:
 # ---------------------------------------------------------------------------
 
 def _calc_significance(mean1, std1, n1, mean2, std2, n2):
-    """Calculate statistical significance using Welch's t-test approximation."""
+    """Calculate two-sided Welch's t-test significance from summary statistics.
+
+    ``std1`` and ``std2`` are sample standard deviations (ddof=1). P-values use
+    the Student t distribution with Welch-Satterthwaite degrees of freedom.
+    """
     if n1 <= 1 or n2 <= 1 or (std1 == 0 and std2 == 0):
         return ""
 
-    # Welch's t-test
-    se1 = (std1 ** 2) / n1
-    se2 = (std2 ** 2) / n2
-    se_diff = np.sqrt(se1 + se2)
-
-    if se_diff == 0:
+    result = scipy_stats.ttest_ind_from_stats(
+        mean1, std1, n1, mean2, std2, n2, equal_var=False
+    )
+    p_value = float(result.pvalue)
+    if not np.isfinite(p_value):
         return ""
 
-    t_stat = abs(mean1 - mean2) / se_diff
-
-    # Significance thresholds
-    if t_stat > 3.291:
-        return "***"  # p < 0.001
-    if t_stat > 2.576:
-        return "**"   # p < 0.01
-    if t_stat > 1.960:
-        return "*"    # p < 0.05
+    if p_value < 0.001:
+        return "***"
+    if p_value < 0.01:
+        return "**"
+    if p_value < 0.05:
+        return "*"
     return ""
 
 
@@ -416,13 +417,13 @@ def plot_fe_and_dwell(novice_data: dict, expert_data: dict, save_path: str):
         # Novice
         vals = nov_dwells[s]
         nov_means.append(np.mean(vals) if vals else 0)
-        nov_stds.append(np.std(vals) if vals else 0)
+        nov_stds.append(np.std(vals, ddof=1) if len(vals) > 1 else 0)
         nov_ns.append(len(vals))
 
         # Expert
         vals = exp_dwells[s]
         exp_means.append(np.mean(vals) if vals else 0)
-        exp_stds.append(np.std(vals) if vals else 0)
+        exp_stds.append(np.std(vals, ddof=1) if len(vals) > 1 else 0)
         exp_ns.append(len(vals))
 
     # Plot Bars

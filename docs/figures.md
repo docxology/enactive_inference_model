@@ -10,7 +10,7 @@
 |----------------|---------------|-------------|
 | `FigS1_Convergence_Expert.pdf`, `FigS1_Convergence_Novice.pdf` | `viz/convergence.py` | Full-run loss + cumulative state occupancy (eval/plot spans shaded) |
 | `fig3a.pdf` | `viz/radar_plot.py` | Radar network profiles (tail window) |
-| `fig3b.pdf` | `viz/analysis_utils.py` | Dwell-time bars + Welch-style brackets |
+| `fig3b.pdf` | `viz/analysis_utils.py` | Dwell-time bars + Welch t-test brackets |
 | `fig3c.pdf` | `viz/analysis_utils.py` | Transition heatmaps (tail window) |
 | `fig4a.pdf`, `fig4b.pdf` | `viz/hierarchy.py` | `plot_hierarchy_continuous` — novice / expert |
 | `fig5.pdf` | `viz/attractors.py` | Joint PCA of thoughtseeds and networks |
