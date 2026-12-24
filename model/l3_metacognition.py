@@ -31,7 +31,7 @@ class Layer3Monitor(nn.Module):
         self.blanket_l2l3 = blanket_l2l3 or MarkovBlanketL2L3()
         self.meta_awareness = None
         # Per-state Dirichlet-like pseudo-counts over policies (habit prior parameters).
-        # Keys are state labels from STATES; values are length-4 vectors summing to 1.0.
+        # Keys are state labels from STATES; values are length len(STATES) vectors summing to 1.0.
         self._learned_alpha: dict = {}
         self.bptt_steps = max(1, int(bptt_steps))
         # Habit learning rate κ = 1 / T (T = BPTT window length), shared across states.
@@ -59,7 +59,7 @@ class Layer3Monitor(nn.Module):
     def _habit_log_prior(self, state_belief: Optional[dict], scale: float = 1.0) -> np.ndarray:
         """Return habit log-prior adjustment weighted by state belief."""
         weights = normalize_belief(state_belief, keys=STATES, eps=EPS)
-        log_adj = np.zeros(4, dtype=np.float64)
+        log_adj = np.zeros(len(STATES), dtype=np.float64)
         for weight, state in zip(weights, STATES):
             if weight <= 0.0:
                 continue
@@ -83,7 +83,7 @@ class Layer3Monitor(nn.Module):
         for weight, state in zip(weights, STATES):
             if weight <= 0.0:
                 continue
-            prev = self._learned_alpha.get(state, np.ones(4, dtype=np.float64))
+            prev = self._learned_alpha.get(state, np.ones(len(STATES), dtype=np.float64))
             # Per-state EMA toward current q(π): α_s ← (1 - κ_s) α_s + κ_s q, κ_s = policy_lr · w_s.
             kappa = float(self.policy_lr) * float(weight)
             self._learned_alpha[state] = (1.0 - kappa) * prev + kappa * q

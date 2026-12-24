@@ -132,7 +132,7 @@ Radar plots comparing network activation profiles.
 
 **Module**: `viz/analysis_utils.py`
 
-Dwell time bar chart with Welch's t-test significance brackets.
+Dwell time bar chart with two-sided Welch's t-test significance brackets (Student t distribution, Welch–Satterthwaite degrees of freedom).
 
 **Parameters**:
 

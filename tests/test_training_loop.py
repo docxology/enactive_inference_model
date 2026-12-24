@@ -1,13 +1,19 @@
 """Tests for model/training_loop.py — MeditationTrainer + train_meditation."""
 
 import json
+import inspect
 import os
 from pathlib import Path
 
 import pytest
 
-from model.training_loop import MeditationTrainer, train_meditation
+from model.training_loop import (
+    MeditationTrainer,
+    train_meditation,
+    train_meditation_model,
+)
 from tests.results_schema import EXPECTED_LEAN_RESULT_KEYS
+from utils.config import TOTAL_STEPS, TRAIN_STEPS
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -59,6 +65,29 @@ class TestTrain:
         t = MeditationTrainer(experience_level="expert", seed=42)
         results = t.train(timesteps=30, enable_learning=False, reseed_rng=True)
         assert len(results["state_history"]) == 30
+
+
+class TestCanonicalProtocolDefaults:
+    def test_defaults_match_config(self):
+        for fn in (MeditationTrainer.train, train_meditation_model, train_meditation):
+            params = inspect.signature(fn).parameters
+            assert params["timesteps"].default == TOTAL_STEPS
+            assert params["train_steps"].default == TRAIN_STEPS
+
+    def test_m_step_skipped_after_train_steps(self, monkeypatch):
+        t = MeditationTrainer(experience_level="expert", seed=42)
+        flags = []
+        original = t._run_m_step_window
+
+        def recording(buffer, enable_learning):
+            flags.append(enable_learning)
+            return original(buffer, enable_learning)
+
+        monkeypatch.setattr(t, "_run_m_step_window", recording)
+        results = t.train(timesteps=75, train_steps=50, reseed_rng=True)
+
+        assert len(results["state_history"]) == 75
+        assert flags == [True, True, False]
 
 
 # ===========================================================================
