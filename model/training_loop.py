@@ -168,6 +168,7 @@ class MeditationTrainer:
                 g_vals=policy_eval['g_vals'],
                 state_belief=state_belief,
                 gate_belief=state_belief,
+                candidates=policy_eval['candidates'],
             )
             # meta_awareness m_t defines a single policy precision gamma_t inside select_policy.
             q_pi = self.monitor.select_policy(
@@ -175,6 +176,7 @@ class MeditationTrainer:
                 priors=policy_eval['priors'],
                 state_belief=state_belief,
                 meta_precision=meta_awareness,
+                candidates=policy_eval['candidates'],
             )
             q_pi = np.array(q_pi, dtype=float)
             if not np.all(np.isfinite(q_pi)) or q_pi.sum() <= 0.0:
@@ -221,6 +223,7 @@ class MeditationTrainer:
                 'state':       new_state,
                 'precision_sensory': precision_sensory,
                 'state_belief': state_belief,
+                'policy_candidates': policy_eval['candidates'],
                 'policy_posterior': q_pi.tolist() if hasattr(q_pi, "tolist") else list(q_pi),
             }
 
@@ -371,7 +374,11 @@ class MeditationTrainer:
             q_pi = entry.get('policy_posterior')
             if state_belief is None or q_pi is None:
                 continue
-            self.monitor.update_policy_state(state_belief, q_pi)
+            self.monitor.update_policy_state(
+                state_belief,
+                q_pi,
+                candidates=entry.get('policy_candidates'),
+            )
 
     def train(
         self,

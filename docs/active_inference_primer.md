@@ -14,16 +14,18 @@ The **Free Energy Principle (FEP)** proposes that biological systems minimize **
 
 ## Variational Free Energy
 
-For this model, the VFE decomposes as:
+For this model, the VFE is a precision-weighted reconstruction term plus a prior-matching term, both using mean squared error:
 
 ```
-F = Surprise (reconstruction error) + Complexity (KL divergence from prior)
+F = π_w · MSE(decode(z), x) + MSE(z, μ_z(s))
 ```
 
 Minimizing F simultaneously:
 
-1. Improves **accuracy** (better reconstruction)
-2. Maintains **simplicity** (staying close to prior beliefs)
+1. Improves **accuracy** (better reconstruction, weighted by sensory precision π_w)
+2. Maintains **consistency with the state-conditioned prior** μ_z(s)
+
+See [`docs/equations.md`](equations.md) for the exact implementation mapping.
 
 ## Active Inference
 
@@ -39,14 +41,13 @@ In this model, Layer 2 performs active inference:
 For each candidate policy π:
 
 ```
-G(π) = Risk + Ambiguity
-     = KL(predicted ‖ preferred) + H(predicted)
+G(π) = normalize_scores(G_prag(π)) − normalize_scores(I_epi(π))
 ```
 
-- **Risk**: How far the predicted outcome diverges from preferred observations
-- **Ambiguity**: How uncertain the prediction is
+- **Pragmatic term**: MSE between the forward-predicted next networks and the decoded candidate attractor
+- **Epistemic term**: predicted reduction in state-belief entropy
 
-Lower G → more attractive policy.
+Scores are z-scored across candidates before combining. Lower G → more attractive policy.
 
 ## Markov Blankets
 
@@ -68,7 +69,7 @@ The primer’s π_w / γ story matches the *roles* of these signals; exact fusio
 
 ## Thoughtseeds
 
-**Thoughtseeds** are a theoretical construct from the Vipassana meditation literature, representing discrete units of mental content. In this model, they serve as the latent space of the VAE — a low-dimensional representation of high-dimensional neural dynamics.
+**Thoughtseeds** are a theoretical construct from the Vipassana meditation literature, representing discrete units of mental content. In this model, they serve as the latent space of the Layer 2 autoencoder — a low-dimensional representation of high-dimensional neural dynamics. Layer 2's encoder is paired with fixed-step variational inference (no stochastic sampling or ELBO objective).
 
 | Thoughtseed | Meditation Interpretation |
 |-------------|--------------------------|

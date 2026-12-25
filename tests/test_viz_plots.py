@@ -28,6 +28,22 @@ class TestRadarPlot:
         plot_comparison(novice_data, expert_data, tmp_plot_path)
         assert os.path.exists(tmp_plot_path)
 
+    def test_extended_states_use_dynamic_grid(self, monkeypatch, tmp_path):
+        import viz.radar_plot as radar_plot
+        from utils.config import STATES, NETWORKS
+
+        extended = list(STATES) + ["body_scan"]
+        monkeypatch.setattr(radar_plot, "STATES", extended)
+        data = {
+            "network_profiles_mean": {
+                state: {net: 0.5 for net in NETWORKS} for state in extended
+            }
+        }
+        out = tmp_path / "radar_extended.pdf"
+
+        radar_plot.plot_comparison(data, data, str(out))
+        assert out.exists()
+
 
 class TestHierarchyPlot:
     def test_creates_file(self, expert_results, tmp_plot_path):
