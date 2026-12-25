@@ -64,7 +64,9 @@ q(π) ∝ exp(log π_prior − γ_t · G̃(π)),   γ_t = clip(m_t)
 
 ## Habit learning
 
-`update_policy_state(state_belief, q_pi)` performs a Dirichlet-like EMA toward the current policy posterior with rate \(\kappa = 1 / \text{BPTT window length}\).
+`update_policy_state(state_belief, q_pi, candidates=None)` performs a Dirichlet-like EMA toward the current policy posterior with rate \(\kappa = 1 / \text{BPTT window length}\).
+
+**Index convention**: `_learned_alpha` is always stored in `STATES` order. E-step policy vectors (`priors`, `g_vals`, `q_pi`) arrive in candidate order (`get_policy_candidate_order(current_state)`), so `select_policy`, `update_meta_awareness_from_conflict`, and `update_policy_state` accept a `candidates` argument and reindex those vectors into `STATES` order before comparing or storing them. `select_policy` returns the posterior in the same candidate order as its inputs. When `candidates` is `None`, vectors are assumed to already be in `STATES` order.
 
 ---
 

@@ -24,12 +24,17 @@ NETWORK_PROFILES['body_scan'] = {
 DWELL_TIMES['expert']['body_scan'] = (10, 25)
 DWELL_TIMES['novice']['body_scan'] = (8, 18)
 
-# Add transition probabilities (from body_scan → other states)
+# Add transition probabilities (from body_scan → other states) for both levels
 STATE_TRANSITION_PROBS['expert']['body_scan'] = {
     'breath_focus': 0.40, 'mind_wandering': 0.30,
     'meta_awareness': 0.20, 'redirect_attention': 0.10,
 }
-# Also update all existing states' transitions to include 'body_scan'
+STATE_TRANSITION_PROBS['novice']['body_scan'] = {
+    'breath_focus': 0.30, 'mind_wandering': 0.35,
+    'meta_awareness': 0.20, 'redirect_attention': 0.15,
+}
+# Also update every existing row in BOTH the 'expert' and 'novice' tables
+# to include a 'body_scan' transition probability.
 
 # Add thoughtseed priors
 THOUGHTSEED_STATE_PRIORS['body_scan'] = {
@@ -77,8 +82,9 @@ NETWORKS = ['DMN', 'VAN', 'DAN', 'FPN', 'SN']
 NETWORK_PROFILES['breath_focus']['expert']['SN'] = 0.45
 # ... (repeat for all states × levels)
 
-# Update ALL Theta entries to include SN couplings
-THETA_BASE['breath_focus']['DMN_SN'] = 0.05
+# Update ALL Theta entries to include SN couplings.
+# THETA_BASE is keyed by (row_network, col_network) tuples, not strings.
+THETA_BASE['breath_focus'][('DMN', 'SN')] = 0.05
 # ... (repeat for all states × network pairs)
 ```
 
@@ -90,7 +96,7 @@ NETWORK_COLORS['SN'] = '#17becf'
 
 ### Automatic adjustments
 
-- VAE `input_dim = len(NETWORKS)` (auto-adjusts)
+- Autoencoder `input_dim = len(NETWORKS)` (auto-adjusts)
 - Forward model input = `len(NETWORKS) + len(THOUGHTSEEDS)` (auto-adjusts)
 - `networks_to_tensor()` uses `NETWORKS` list order
 - Radar plots and hierarchy plots iterate over `NETWORKS`

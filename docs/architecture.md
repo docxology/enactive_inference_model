@@ -17,7 +17,7 @@ The Enactive Inference Model implements a **Russian Doll** architecture where ea
 │  │  │  Layer 1: Generative Process (MVOU)     │  │  │
 │  │  │  4 brain networks × 4 states            │  │  │
 │  │  └─────────────────────────────────────────┘  │  │
-│  │  5 thoughtseeds (VAE bottleneck)              │  │
+│  │  5 thoughtseeds (autoencoder bottleneck)      │  │
 │  └───────────────────────────────────────────────┘  │
 │  Meta-awareness tracking                            │
 └─────────────────────────────────────────────────────┘
@@ -47,15 +47,15 @@ The bottom layer simulates brain network dynamics using a **Multivariate Ornstei
 ## Layer 2: Attentional Agent
 
 **Module**: `model/l2_recognition.py`
-**Classes**: `MeditationVAE(nn.Module)`, `Layer2Agent(nn.Module)`
+**Classes**: `ThoughtseedModel(nn.Module)` (`MeditationVAE` alias), `Layer2Agent(nn.Module)`
 
-The middle layer implements a **Variational Autoencoder** that compresses 4 network activations into 5 interpretable thoughtseeds, plus a forward dynamics model.
+The middle layer implements an **autoencoder with fixed-step variational inference** that compresses 4 network activations into 5 interpretable thoughtseeds, plus a forward dynamics model.
 
 ### Perception Loop
 
 1. **Encode**: `q(z|x)` maps networks → thoughtseeds
 2. **VI Refinement**: 2-step fixed-step variational inference
-3. **VFE Computation**: Reconstruction + KL complexity
+3. **VFE Computation**: precision-weighted reconstruction MSE + prior MSE
 
 ### Action Loop
 
@@ -82,7 +82,7 @@ The top layer computes **meta-awareness** from policy–habit conflict (see [`do
 
 ### Data produced
 
-- Meta-awareness scalar (EMA-smoothed, clipped to [0, 1])
+- Meta-awareness scalar (OU-smoothed, clipped to [0, 1])
 
 ### Data consumed
 

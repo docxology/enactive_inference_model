@@ -19,6 +19,37 @@ from utils.math_utils import (
     softmax,
 )
 
+
+def _reindex_to_states(values, candidates: Optional[List[str]]) -> np.ndarray:
+    """Translate a candidate-ordered vector into ``STATES`` order.
+
+    ``candidates`` is the policy label list matching ``values`` (typically
+    ``get_policy_candidate_order(current_state)``). ``None`` means the vector is
+    already in ``STATES`` order. Malformed candidate lists fall back to the
+    given order so callers keep the previous behaviour.
+    """
+    array = np.array(values, dtype=np.float64)
+    if candidates is None:
+        return array
+    candidates = list(candidates)
+    if len(candidates) != array.size or set(candidates) != set(STATES):
+        return array
+    index = {label: i for i, label in enumerate(candidates)}
+    return np.array([array[index[state]] for state in STATES], dtype=np.float64)
+
+
+def _reindex_from_states(values, candidates: Optional[List[str]]) -> np.ndarray:
+    """Translate a ``STATES``-ordered vector into ``candidates`` order."""
+    array = np.array(values, dtype=np.float64)
+    if candidates is None:
+        return array
+    candidates = list(candidates)
+    if len(candidates) != array.size or set(candidates) != set(STATES):
+        return array
+    index = {label: i for i, label in enumerate(STATES)}
+    return np.array([array[index[label]] for label in candidates], dtype=np.float64)
+
+
 class Layer3Monitor(nn.Module):
     """Metacognitive monitor: policy selection + meta-awareness (L3 -> L2)."""
 
@@ -67,14 +98,23 @@ class Layer3Monitor(nn.Module):
         scale = float(np.clip(scale, 0.0, 1.0))
         return scale * log_adj
 
-    def update_policy_state(self, state_belief: Optional[dict], q_pi: np.ndarray) -> None:
+    def update_policy_state(
+        self,
+        state_belief: Optional[dict],
+        q_pi: np.ndarray,
+        candidates: Optional[List[str]] = None,
+    ) -> None:
         """Update learned habit prior from inferred state belief (Dirichlet-like EMA).
 
         This is treated as an M-step-style update using E-step sufficient statistics: for each
         state s, we maintain a smoothed pseudo-count vector α_s over policies, updated toward
         the current posterior q(π_t) with rate κ · w_s, where κ = 1/T and w_s = q(s_t = s).
+
+        ``q_pi`` is given in ``candidates`` order (``STATES`` order when ``candidates`` is
+        ``None``) and is stored internally in ``STATES`` order so that ``_learned_alpha`` is
+        always indexed by policy label.
         """
-        q = np.array(q_pi, dtype=np.float64)
+        q = _reindex_to_states(q_pi, candidates)
         if q.size != len(STATES):
             return
         q = np.clip(q, 1e-6, 1.0)
@@ -94,23 +134,30 @@ class Layer3Monitor(nn.Module):
         priors: List[float],
         state_belief: Optional[dict] = None,
         meta_precision: Optional[float] = None,
+        candidates: Optional[List[str]] = None,
     ) -> np.ndarray:
         """Select policy posterior q(pi) from prior over policies and expected free energy.
 
         Prior over policies is the product of dwell-aware prior p_dwell(pi) and belief-weighted
         habit prior p_h(pi); meta-awareness enters only as an evidence precision on G~(pi).
+
+        ``g_vals`` and ``priors`` are in ``candidates`` order (``STATES`` order when
+        ``candidates`` is ``None``); the returned posterior uses the same order as the inputs.
         """
         if meta_precision is None:
             raise ValueError("meta_precision must be provided for policy selection.")
 
-        # --- Prior over policies: log p_prior(pi) = log p_dwell(pi) + log p_h(pi) -------------
-        log_dwell = np.log(np.array(priors, dtype=float))
+        candidates = list(STATES) if candidates is None else list(candidates)
+
+        # --- Prior over policies: log p_prior(pi) = log p_dwell(pi) + log p_h(pi) ------------
+        # Habit priors are stored in STATES order; align everything to STATES before combining.
+        log_dwell = np.log(_reindex_to_states(priors, candidates))
         habit_scale = float(np.clip(1.0 - float(meta_precision), 0.0, 1.0))
         log_habit = self._habit_log_prior(state_belief, scale=habit_scale)
         log_prior = log_dwell + log_habit
 
         # --- Evidence term: expected free energy (z-scored) -----------------------------------
-        g_raw = np.array(g_vals, dtype=float)
+        g_raw = _reindex_to_states(g_vals, candidates)
         g_array = normalize_scores(g_raw, EPS)
 
         # --- Policy precision γ_t from a single meta-precision signal -------------------------
@@ -118,8 +165,8 @@ class Layer3Monitor(nn.Module):
         gamma_eff = max(EPS, gamma_eff)
 
         # Posterior over policies: q(pi) ∝ p_prior(pi) * exp(-γ_t G~(pi))
-        q_pi = policy_posterior(log_prior, g_array, gamma_eff)
-        return q_pi
+        q_pi_states = policy_posterior(log_prior, g_array, gamma_eff)
+        return _reindex_from_states(q_pi_states, candidates)
 
     def _ou_update_meta(self, target: float) -> float:
         """Deterministic OU-style update for meta-awareness."""
@@ -142,8 +189,13 @@ class Layer3Monitor(nn.Module):
         g_vals: List[float],
         state_belief: Optional[dict] = None,
         gate_belief: Optional[dict] = None,
+        candidates: Optional[List[str]] = None,
     ) -> float:
-        """Second-order belief: policy--prior divergence gated by detection state belief."""
+        """Second-order belief: policy--prior divergence gated by detection state belief.
+
+        ``g_vals`` is in ``candidates`` order (``STATES`` order when ``candidates`` is
+        ``None``); it is aligned with the STATES-ordered habit prior before comparing.
+        """
         gate = 0.0
         ts_acts = self.blanket_l2l3.sensory_states.get('thoughtseed_activations', [])
         
@@ -164,7 +216,7 @@ class Layer3Monitor(nn.Module):
         if not g_vals:
             raw_conflict = 0.0
         else:
-            g_array = normalize_scores(np.array(g_vals, dtype=float), EPS)
+            g_array = normalize_scores(_reindex_to_states(g_vals, candidates), EPS)
             log_habit = self._habit_log_prior(state_belief, scale=1.0)
             q_evid = policy_posterior(np.zeros_like(log_habit), g_array, 1.0)
             q_habit = softmax(log_habit)
