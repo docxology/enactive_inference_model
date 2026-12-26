@@ -1,0 +1,51 @@
+name: Repository standard compliance
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compliance-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compliance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # astral-sh/setup-uv@v10.4.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install Python rendering and audit dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pyyaml
+      - name: Install locked model dependencies
+        run: uv sync --frozen
+      - name: Run full pytest suite (including repository-standard tests)
+        run: |
+          export MPLCONFIGDIR="$RUNNER_TEMP/mplconfig"
+          mkdir -p "$MPLCONFIGDIR"
+          uv run --frozen pytest -q
+      - name: Validate and render manuscript companion (Markdown + HTML)
+        run: |
+          python scripts/render_manuscript.py --root . --formats md,html
+          python scripts/render_manuscript.py --root . --check
+      - name: Version consistency
+        run: python scripts/check_versioning.py
+      - name: Repository compliance audit
+        run: |
+          git clone --quiet https://github.com/docxology/template_docxology_public.git "$RUNNER_TEMP/template_docxology_public"
+          git -C "$RUNNER_TEMP/template_docxology_public" checkout --quiet 0db439d7fff797de22909a4e7ceeab7c162bc975
+          python "$RUNNER_TEMP/template_docxology_public/scripts/check_compliance.py" --root .

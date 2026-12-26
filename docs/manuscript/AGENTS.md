@@ -12,6 +12,7 @@ Rules for agents and contributors editing this folder.
    `grep -n` after any edit to the cited source file.
 4. **Citation metadata** comes only from verified sources (arXiv API or the
    upstream repository files). Omit what cannot be verified.
-5. **No LICENSE changes.** Do not add or alter licensing from here.
+5. **License records live at the root.** Do not alter the root `LICENSE`,
+   `CITATION.cff`, or `README.md` license statements from this folder.
 6. **American English; no absolute local paths, secrets, or private links.**
 7. Manuscript sources live here, never in a root `manuscript/` folder.

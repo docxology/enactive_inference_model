@@ -54,5 +54,6 @@ existing companion sources and retained records.
 ## Credit
 
 The model, code, and original documentation are by the upstream authors
-(see the repository `CITATION.cff` and root `README.md`). The upstream
-repository carries no license file; none was added in this fork.
+(see the repository `CITATION.cff` and root `README.md`). This repository is
+released under the Apache License 2.0 (root `LICENSE`); the upstream repository
+carries no license file, and upstream history and code are kept intact.

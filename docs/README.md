@@ -50,4 +50,17 @@ This directory contains modular, targeted documentation for the Enactive Inferen
 | [data_format.md](data_format.md) | JSON output schema and field descriptions |
 | [Testing guide](../tests/README.md) | Test suite layout |
 
+## Repository standard
+
+| Document | Description |
+|----------|-------------|
+| [repository-standard.md](repository-standard.md) | Docxology public-repository standard compliance and root-layout mapping |
+| [documentation-index.md](documentation-index.md) | Complete documentation index |
+| [verification.md](verification.md) | Reproducible verification commands and expected results |
+| [api/README.md](api/README.md) | API reference organization (`api/index.md` curated index) |
+| [guides/getting-started.md](guides/getting-started.md) | Setup and first run |
+| [guides/testing.md](guides/testing.md) | Test commands and CI |
+| [guides/manuscript-rendering.md](guides/manuscript-rendering.md) | Companion manuscript validation and rendering |
+| [guides/versioning-and-releases.md](guides/versioning-and-releases.md) | Versioning, citation, and license |
+
 - [API reference](api/README.md)

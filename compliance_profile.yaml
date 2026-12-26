@@ -1,0 +1,31 @@
+standard: docxology-public-repository-standard
+standard_version: "0.1.0"
+inherits: docxology/template
+
+# Root-level Python package layout (not src/):
+#   - root `__init__.py` declares __version__ = "1.0.0"
+#   - importable packages live at the repository root: `model/`, `utils/`, `viz/`
+#   - pyproject.toml [tool.hatch.build.targets.wheel] packages = ["model", "utils", "viz"]
+# The checker emits an accepted recommended warning (`versioning.package: no
+# src/<package>/__init__.py found`) because the package is root-level.
+language: python
+layout:
+  package_root: "."
+  root_init: "__init__.py"
+  packages: ["model", "utils", "viz"]
+manifest:
+  package_manifest: pyproject.toml
+  dependency_lock: uv.lock
+  version_sources:
+    - pyproject.toml
+    - __init__.py
+    - CITATION.cff
+    - CHANGELOG.md
+    - docs/manuscript/config.yaml
+tests:
+  minimum_test_files: 1
+  suite: "uv run --frozen pytest -q (GPU-free CPU tests; MPLBACKEND=Agg)"
+license: >-
+  Apache-2.0 (root LICENSE; CITATION.cff license: Apache-2.0). The upstream
+  prakash-kavi/enactive_inference_model repository carries no license file;
+  upstream history and code are kept intact.

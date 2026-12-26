@@ -192,4 +192,7 @@ Use `set_plot_style()` and `save_figure()` from `plotting_utils.py` for publicat
 
 - `docs/manuscript/` is the source-grounded companion to the subject paper (fork documentation, not the paper); rules are in [`docs/manuscript/AGENTS.md`](docs/manuscript/AGENTS.md).
 - `CITATION.cff` carries verified arXiv metadata only. Do not invent DOIs or identifiers.
-- The repository has no LICENSE file upstream; do not add or alter one without the upstream authors.
+- This repository is released under Apache-2.0 (root `LICENSE`, `CITATION.cff`,
+  `codemeta.json`). The upstream repository has no license file; upstream
+  history and code are kept intact. Do not describe the fork as relicensing
+  upstream code.
