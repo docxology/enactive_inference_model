@@ -1,8 +1,14 @@
 paper:
   title: Manuscript Companion for the Enactive Inference Model
   subtitle: Source documentation for the Docxology fork
+  version: "1.0.0"
 authors:
 - name: Docxology fork contributors
+files:
+  - companion.md
+  - reproduction.md
+  - figure_map.md
+  - references.md
 publication:
   repository_url: https://github.com/docxology/enactive_inference_model
   release_status: unreleased

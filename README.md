@@ -162,11 +162,18 @@ See the [documentation index](docs/README.md) for the project guides.
 
 This is the docxology fork of
 [`prakash-kavi/enactive_inference_model`](https://github.com/prakash-kavi/enactive_inference_model).
-Upstream history and code are kept intact; the fork adds documentation only
+Upstream history and code are kept intact; the fork adds documentation
 ([`docs/manuscript/`](docs/manuscript/README.md), `CITATION.cff`, and index
-updates). The upstream repository has no license file (the GitHub API reports no
-license), and none was added here; all rights remain with the upstream authors
-unless they state otherwise.
+updates) and repository-standard tooling, tests, and workflows.
+
+**License scope:** the upstream repository carries no license file (the GitHub
+API reports no license), so all rights to the upstream model code remain with
+the upstream authors. The docxology fork's original documentation, compliance
+scripts, and repository-standard tests are released under the Apache License
+2.0 (see [`LICENSE`](LICENSE) and [`CITATION.cff`](CITATION.cff)); that license
+does not purport to relicense the unlicensed upstream code. See
+[`docs/manuscript/references.md`](docs/manuscript/references.md) for the
+provenance record.
 
 ---
 

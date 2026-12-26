@@ -11,6 +11,8 @@ authors:
     given-names: Gustavo
 repository-code: "https://github.com/docxology/enactive_inference_model"
 url: "https://github.com/prakash-kavi/enactive_inference_model"
+license: "Apache-2.0"
+version: "1.0.0"
 keywords:
   - active inference
   - thoughtseeds

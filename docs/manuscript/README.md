@@ -55,4 +55,6 @@ existing companion sources and retained records.
 
 The model, code, and original documentation are by the upstream authors
 (see the repository `CITATION.cff` and root `README.md`). The upstream
-repository carries no license file; none was added in this fork.
+repository carries no license file, so rights to upstream code remain with the
+upstream authors; the fork's original documentation, compliance scripts, and
+repository-standard tests are released under Apache-2.0 (root `LICENSE`).

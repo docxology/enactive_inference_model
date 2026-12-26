@@ -60,3 +60,4 @@ htmlcov/
 coverage.xml
 
 # Verification scripts
+output/manuscript/

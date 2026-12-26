@@ -32,4 +32,7 @@ of Embodied Cognition in the Global Workspace*.
 
 - Upstream: <https://github.com/prakash-kavi/enactive_inference_model> (branch `main`).
 - This fork: <https://github.com/docxology/enactive_inference_model>.
-- License: the upstream repository has no license file; none was added here.
+- License: the upstream repository has no license file; all rights to upstream
+  code remain with the upstream authors. The docxology fork's original
+  documentation, compliance scripts, and repository-standard tests are
+  released under Apache-2.0 (see the root `LICENSE` and `CITATION.cff`).
