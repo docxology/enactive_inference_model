@@ -61,4 +61,6 @@ This directory contains modular, targeted documentation for the Enactive Inferen
 | [guides/getting-started.md](guides/getting-started.md) | Setup and first run |
 | [guides/testing.md](guides/testing.md) | Test commands and CI |
 | [guides/manuscript-rendering.md](guides/manuscript-rendering.md) | Companion manuscript validation and rendering |
-| [guides/versioning-and-releases.md](guides/versioning-and-releases.md) | Versioning, citation, and license scope |
+| [guides/versioning-and-releases.md](guides/versioning-and-releases.md) | Versioning, citation, and license |
+
+- [API reference](api/README.md)

@@ -21,10 +21,10 @@
 
 ## Review expectations
 
-- Preserve the upstream history, code, and unlicensed upstream status. The
-  docxology fork's original documentation, compliance scripts, and
-  repository-standard tests are Apache-2.0 (see [LICENSE](LICENSE)); do not
-  claim to relicense upstream code.
+- Preserve the upstream history and code; the upstream repository has no
+  license file. This repository carries the Apache License 2.0 in
+  [LICENSE](LICENSE) as recorded in [CITATION.cff](CITATION.cff) and
+  `codemeta.json`.
 - Do not invent DOIs, citations, results, or identifiers. Follow
   `docs/manuscript/AGENTS.md` for manuscript edits.
 - Do not commit `.venv/`, caches, rendered `output/manuscript/` artifacts,

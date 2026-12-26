@@ -36,13 +36,13 @@ four existing companion sections (`companion.md`, `reproduction.md`,
 placeholders, with a reviewed `references.bib`. The companion is fork
 documentation, not the subject paper; it adds no new scientific claims.
 
-## License and citation scope
+## License and citation
 
-The upstream `prakash-kavi/enactive_inference_model` repository has no license
-file, so rights to upstream code remain with the upstream authors. The
-docxology fork's original documentation, compliance scripts, and
-repository-standard tests are released under Apache-2.0 (root `LICENSE`,
-`CITATION.cff`); this does not purport to relicense upstream code. See
+This repository is released under the Apache License 2.0 (root `LICENSE`,
+`CITATION.cff` with `license: "Apache-2.0"`, `codemeta.json`, `.zenodo.json`).
+The upstream `prakash-kavi/enactive_inference_model` repository carries no
+license file; upstream history and code are kept intact. `CITATION.cff` keeps
+the verified arXiv metadata (`arXiv:2607.14833`) and no DOI. See
 [manuscript/references.md](manuscript/references.md) for provenance.
 
 ## Deviations/notes

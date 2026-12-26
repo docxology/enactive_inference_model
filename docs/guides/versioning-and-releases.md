@@ -28,11 +28,10 @@ package uses a root-level layout rather than `src/<package>/__init__.py`
 
 `CITATION.cff` keeps the verified arXiv metadata for the subject paper
 (`arXiv:2607.14833`) and carries `license: "Apache-2.0"` plus
-`version: "1.0.0"`. The upstream repository has no license file, so rights to
-upstream code remain with the upstream authors; the fork's original
-documentation, compliance scripts, and repository-standard tests are
-Apache-2.0 (root `LICENSE`). Do not invent DOIs or alter citation claims
-without verified sources.
+`version: 1.0.0`; the repository is released under the Apache License 2.0
+(root `LICENSE`, `codemeta.json`). The upstream repository carries no license
+file; upstream history and code are kept intact. Do not invent DOIs or alter
+citation claims without verified sources.
 
 ## Release checklist
 

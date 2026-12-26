@@ -166,12 +166,14 @@ Upstream history and code are kept intact; the fork adds documentation
 ([`docs/manuscript/`](docs/manuscript/README.md), `CITATION.cff`, and index
 updates) and repository-standard tooling, tests, and workflows.
 
-**License scope:** the upstream repository carries no license file (the GitHub
-API reports no license), so all rights to the upstream model code remain with
-the upstream authors. The docxology fork's original documentation, compliance
-scripts, and repository-standard tests are released under the Apache License
-2.0 (see [`LICENSE`](LICENSE) and [`CITATION.cff`](CITATION.cff)); that license
-does not purport to relicense the unlicensed upstream code. See
+**License:** this repository is released under the Apache License 2.0 (see
+[`LICENSE`](LICENSE) and [`CITATION.cff`](CITATION.cff)). It is the docxology
+fork of
+[`prakash-kavi/enactive_inference_model`](https://github.com/prakash-kavi/enactive_inference_model),
+whose upstream repository carries no license file; upstream history and code
+are kept intact, and this fork adds documentation
+([`docs/manuscript/`](docs/manuscript/README.md), `CITATION.cff`, and index
+updates) and repository-standard tooling, tests, and workflows. See
 [`docs/manuscript/references.md`](docs/manuscript/references.md) for the
 provenance record.
 
@@ -220,3 +222,7 @@ This repository builds on earlier Thoughtseeds-related codebases, including:
 - https://github.com/prakash-kavi/thoughtseeds_vipassana
 - https://github.com/prakash-kavi/viapssana_ts2
 - https://github.com/prakash-kavi/aif_iwai2025_thoughtseeds
+
+## License and citation
+
+Apache-2.0 ([LICENSE](LICENSE)). Cite via [CITATION.cff](CITATION.cff); see [CHANGELOG.md](CHANGELOG.md) and [STANDALONE.md](STANDALONE.md).

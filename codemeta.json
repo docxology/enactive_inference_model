@@ -1,29 +1,21 @@
 {
-  "@context": "https://doi.org/10.5063/schema/codemeta-2.0",
-  "@type": "SoftwareSourceCode",
-  "name": "Enactive Inference Model (docxology fork)",
-  "description": "Three-layer active-inference model of focused-attention meditation: L1 multivariate Ornstein-Uhlenbeck network dynamics, L2 thoughtseed recognition and expected free energy, and L3 metacognitive monitoring, producing saved JSON results and publication figures.",
+  "name": "enactive-inference-model",
   "version": "1.0.0",
+  "datePublished": "2026-12-25",
   "license": "https://spdx.org/licenses/Apache-2.0",
+  "description": "Three-layer active-inference model of focused-attention meditation.",
   "codeRepository": "https://github.com/docxology/enactive_inference_model",
-  "url": "https://github.com/prakash-kavi/enactive_inference_model",
+  "programmingLanguage": "Python",
   "author": [
     {
-      "@type": "Person",
-      "givenName": "Prakash Chandra",
-      "familyName": "Kavi"
+      "name": "Prakash Chandra Kavi"
     },
     {
-      "@type": "Person",
-      "givenName": "Daniel Ari",
-      "familyName": "Friedman",
-      "@id": "https://orcid.org/0000-0001-6232-9096"
+      "name": "Daniel Ari Friedman",
+      "url": "https://orcid.org/0000-0001-6232-9096"
     },
     {
-      "@type": "Person",
-      "givenName": "Gustavo",
-      "familyName": "Patow"
+      "name": "Gustavo Patow"
     }
-  ],
-  "dateModified": "2026-12-26"
+  ]
 }
