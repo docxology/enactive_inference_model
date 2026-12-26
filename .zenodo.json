@@ -1,0 +1,19 @@
+{
+  "title": "Enactive Inference Model (docxology fork)",
+  "version": "1.0.0",
+  "license": "Apache-2.0",
+  "upload_type": "software",
+  "description": "Three-layer active-inference model of focused-attention meditation across expert and novice phenotypes.",
+  "creators": [
+    {
+      "name": "Kavi, Prakash Chandra"
+    },
+    {
+      "name": "Friedman, Daniel Ari",
+      "orcid": "0000-0001-6232-9096"
+    },
+    {
+      "name": "Patow, Gustavo"
+    }
+  ]
+}

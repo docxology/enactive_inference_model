@@ -213,3 +213,7 @@ This repository builds on earlier Thoughtseeds-related codebases, including:
 - https://github.com/prakash-kavi/thoughtseeds_vipassana
 - https://github.com/prakash-kavi/viapssana_ts2
 - https://github.com/prakash-kavi/aif_iwai2025_thoughtseeds
+
+## License and citation
+
+Apache-2.0 ([LICENSE](LICENSE)). Cite via [CITATION.cff](CITATION.cff); see [CHANGELOG.md](CHANGELOG.md) and [STANDALONE.md](STANDALONE.md).
