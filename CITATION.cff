@@ -10,6 +10,9 @@ authors:
   - family-names: Patow
     given-names: Gustavo
 repository-code: "https://github.com/docxology/enactive_inference_model"
+version: 1.0.0
+date-released: 2026-12-25
+license: Apache-2.0
 url: "https://github.com/prakash-kavi/enactive_inference_model"
 keywords:
   - active inference

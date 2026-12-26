@@ -49,3 +49,5 @@ This directory contains modular, targeted documentation for the Enactive Inferen
 | [extending.md](extending.md) | How to add states, networks, thoughtseeds, loss terms |
 | [data_format.md](data_format.md) | JSON output schema and field descriptions |
 | [Testing guide](../tests/README.md) | Test suite layout |
+
+- [API reference](api/README.md)

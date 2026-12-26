@@ -1,0 +1,21 @@
+{
+  "name": "enactive-inference-model",
+  "version": "1.0.0",
+  "datePublished": "2026-12-25",
+  "license": "https://spdx.org/licenses/Apache-2.0",
+  "description": "Three-layer active-inference model of focused-attention meditation.",
+  "codeRepository": "https://github.com/docxology/enactive_inference_model",
+  "programmingLanguage": "Python",
+  "author": [
+    {
+      "name": "Prakash Chandra Kavi"
+    },
+    {
+      "name": "Daniel Ari Friedman",
+      "url": "https://orcid.org/0000-0001-6232-9096"
+    },
+    {
+      "name": "Gustavo Patow"
+    }
+  ]
+}
